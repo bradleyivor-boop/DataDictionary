@@ -1,0 +1,45 @@
+name: Nightly
+
+# Heavier checks that do not run on every pull request: 50-user grid load with axe (NF-PERF-01, NF-A11Y-01)
+# and the two-instance scale-out run (NF-SCL-01). Draft. Mutation tests are added once Stryker is introduced.
+
+on:
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  full-e2e:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      E2E_USERS: '50'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Build
+        run: dotnet build DataDictionary.slnx --configuration Debug
+
+      - name: Install Playwright browser
+        run: pwsh tests/DataDictionary.E2E.Tests/bin/Debug/net10.0/playwright.ps1 install chromium
+
+      - name: End-to-end with 50 concurrent users
+        run: pwsh tests/run-e2e.ps1
+
+      - name: Scale-out and failover
+        run: pwsh tests/run-scaleout.ps1
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-results
+          path: artifacts/
+          if-no-files-found: ignore

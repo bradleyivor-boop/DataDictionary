@@ -1,0 +1,100 @@
+name: CI
+
+# Pull-request and main pipeline (plan.md section 2, AC-P0-03). Draft: runs on GitHub-hosted Windows because the
+# integration tests use SQL Server LocalDB (ADR-0002). Confirm LocalDB is on the runner image; if not, add an install step.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore DataDictionary.slnx
+
+      - name: Build Debug (warnings are errors, banned APIs enforced)
+        run: dotnet build DataDictionary.slnx --no-restore --configuration Debug
+
+      - name: Vulnerable packages (fail on any)
+        shell: pwsh
+        run: |
+          $output = dotnet list DataDictionary.slnx package --vulnerable --include-transitive 2>&1 | Out-String
+          Write-Host $output
+          if ($output -match 'has the following vulnerable packages') { throw 'Vulnerable packages found.' }
+
+      - name: Unit and component tests
+        shell: pwsh
+        run: |
+          foreach ($project in 'Domain', 'Application', 'Component') {
+            dotnet test "tests/DataDictionary.$project.Tests" --no-build --configuration Debug --logger "trx;LogFileName=$project.trx" --results-directory TestResults
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      - name: Integration tests (LocalDB)
+        run: dotnet test tests/DataDictionary.Integration.Tests --no-build --configuration Debug --logger "trx;LogFileName=Integration.trx" --results-directory TestResults
+
+      - name: Build and test Release (dev identity must be compiled out, IT-SEC-04)
+        shell: pwsh
+        run: |
+          dotnet build DataDictionary.slnx --no-restore --configuration Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet test tests/DataDictionary.Integration.Tests --no-build --configuration Release --logger "trx;LogFileName=IntegrationRelease.trx" --results-directory TestResults
+
+      - name: Install Playwright browser
+        run: pwsh tests/DataDictionary.E2E.Tests/bin/Debug/net10.0/playwright.ps1 install chromium
+
+      - name: End-to-end smoke, CSP and grid checks
+        run: pwsh tests/run-e2e.ps1
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: |
+            TestResults/
+            artifacts/
+          if-no-files-found: ignore
+
+  supply-chain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      # Needs the dependency graph, which is free on public repositories and needs Advanced Security on private ones.
+      # Non-blocking until the repository moves to the organisation; then remove continue-on-error.
+      - name: Dependency review (pull requests)
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high
+
+      - name: SBOM (CycloneDX)
+        uses: anchore/sbom-action@v0
+        with:
+          path: .
+          format: cyclonedx-json
+          artifact-name: sbom.cdx.json
+
+# Secret scanning and push protection are repository or organisation settings, not workflow steps: enable them
+# (docs/adr/ADR-0020-ci-cd-github-actions-bicep.md). Coverage gate and mutation tests are added when coverage
+# tooling is introduced (AC-P0-03 follow-up).
