@@ -8,6 +8,15 @@
 <PageTitle>Objects</PageTitle>
 <MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">Business objects</MudText>
 
+<PageHelp>
+    An <strong>object</strong> is a business thing you hold data about, such as Customer or Order. Open one to see its owners,
+    the objects it contains, and its fields.
+    @if (_filterLabel is not null)
+    {
+        <span> Showing only objects that use <strong>@_filterLabel</strong>. <MudLink Href="/objects">Show all</MudLink></span>
+    }
+</PageHelp>
+
 @if (!Service.CanRead)
 {
     <AccessDenied />
@@ -70,11 +79,37 @@ else
     private bool _showDeleted;
     private int _total;
 
+    [SupplyParameterFromQuery(Name = "domainId")]
+    public Guid? DomainIdFromQuery { get; set; }
+
+    [SupplyParameterFromQuery(Name = "retentionScheduleId")]
+    public Guid? RetentionScheduleIdFromQuery { get; set; }
+
+    [SupplyParameterFromQuery(Name = "platformId")]
+    public Guid? PlatformIdFromQuery { get; set; }
+
+    private string? _filterLabel;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _filterLabel = null;
+        if (!Service.CanRead || (DomainIdFromQuery is null && RetentionScheduleIdFromQuery is null && PlatformIdFromQuery is null))
+        {
+            return;
+        }
+
+        var lookups = await Service.LookupsAsync();
+        _filterLabel = DomainIdFromQuery is { } d ? $"the domain {lookups.Domains.FirstOrDefault(x => x.Id == d)?.Name}"
+            : RetentionScheduleIdFromQuery is { } r ? $"the retention schedule {lookups.RetentionSchedules.FirstOrDefault(x => x.Id == r)?.Name}"
+            : $"the platform {lookups.Platforms.FirstOrDefault(x => x.Id == PlatformIdFromQuery)?.Name}";
+    }
+
     private async Task<GridData<ObjectSummary>> LoadAsync(GridState<ObjectSummary> state)
     {
         var sort = state.SortDefinitions.FirstOrDefault();
         var result = await Service.ListAsync(
-            new PagedQuery(_search, sort?.SortBy, sort?.Descending ?? false, state.Page * state.PageSize, state.PageSize), _showDeleted);
+            new PagedQuery(_search, sort?.SortBy, sort?.Descending ?? false, state.Page * state.PageSize, state.PageSize), _showDeleted,
+            new ObjectFilter(DomainIdFromQuery, RetentionScheduleIdFromQuery, PlatformIdFromQuery));
         _total = result.Total;
         return new GridData<ObjectSummary> { TotalItems = result.Total, Items = result.Items };
     }

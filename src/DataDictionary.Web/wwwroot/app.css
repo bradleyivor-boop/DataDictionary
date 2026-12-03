@@ -1,0 +1,6 @@
+.summary-list { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; margin: 0.5rem 0 0 0; }
+.summary-list dt { font-weight: 600; }
+.summary-list dd { margin: 0; }
+.home-steps li, .home-reference li { margin-bottom: 0.5rem; }
+.home-diagram { font-family: Consolas, "Courier New", monospace; font-size: 0.85rem; background: rgba(0, 0, 0, 0.04); padding: 0.75rem; overflow-x: auto; }
+.ref-badge { font-size: 0.75rem; padding: 0 0.4rem; border: 1px solid currentColor; border-radius: 0.75rem; margin-left: 0.4rem; white-space: nowrap; }

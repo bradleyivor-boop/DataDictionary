@@ -26,7 +26,7 @@ public class ObjectServiceTests
 
         public bool? LastIncludeDeleted { get; private set; }
 
-        public Task<PagedResult<ObjectSummary>> ListAsync(PagedQuery query, bool includeUnapproved, bool includeDeleted, CancellationToken cancellationToken)
+        public Task<PagedResult<ObjectSummary>> ListAsync(PagedQuery query, ObjectFilter filter, bool includeUnapproved, bool includeDeleted, CancellationToken cancellationToken)
         {
             Calls++;
             LastIncludeUnapproved = includeUnapproved;

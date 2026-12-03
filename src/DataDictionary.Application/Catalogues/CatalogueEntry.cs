@@ -45,6 +45,12 @@ public sealed class CatalogueEntry
     public string? ChangeNote { get; set; }
 
     public string? ApprovalReference { get; set; }
+
+    /// <summary>How many objects use this entry (shown on the list with a link); filled for lists and single reads.</summary>
+    public int UsedByObjects { get; set; }
+
+    /// <summary>How many fields use this entry.</summary>
+    public int UsedByFields { get; set; }
 }
 
 public sealed record LookupItem(Guid Id, string Name);

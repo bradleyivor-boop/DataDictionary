@@ -10,8 +10,31 @@ public static class ObjectEndpoints
     {
         var group = app.MapGroup("/api/objects").AddEndpointFilter(CatalogueEndpoints.HandleErrorsAsync);
 
-        group.MapGet("", async (string? search, string? sort, bool? desc, int? skip, int? take, bool? includeDeleted, ObjectService service, CancellationToken ct) =>
-            Results.Ok(await service.ListAsync(new PagedQuery(search, sort, desc ?? false, skip ?? 0, take ?? 25), includeDeleted ?? false, ct)));
+        group.MapGet("", async (string? search, string? sort, bool? desc, int? skip, int? take, bool? includeDeleted, Guid? domainId, Guid? retentionScheduleId, Guid? platformId, ObjectService service, CancellationToken ct) =>
+            Results.Ok(await service.ListAsync(new PagedQuery(search, sort, desc ?? false, skip ?? 0, take ?? 25), includeDeleted ?? false,
+                new ObjectFilter(domainId, retentionScheduleId, platformId), ct)));
+
+        // How objects fit together: what an object contains, what contains it, and its canonical field list (R-COMP).
+        group.MapGet("{id:guid}/relations", async (Guid id, CompositionService service, CancellationToken ct) => Results.Ok(await service.RelationsAsync(id, ct)));
+
+        group.MapGet("{id:guid}/canonical", async (Guid id, CompositionService service, CancellationToken ct) => Results.Ok(await service.CanonicalListAsync(id, ct)));
+
+        group.MapPost("{id:guid}/contains", async (Guid id, CompositionEntry body, CompositionService service, CancellationToken ct) =>
+        {
+            body.Id = Guid.Empty;
+            body.ParentObjectId = id;
+            return Results.Ok(await service.AddAsync(body, ct));
+        });
+
+        group.MapPut("{id:guid}/contains/{linkId:guid}", async (Guid id, Guid linkId, CompositionEntry body, CompositionService service, CancellationToken ct) =>
+        {
+            body.Id = linkId;
+            body.ParentObjectId = id;
+            return Results.Ok(await service.UpdateAsync(body, ct));
+        });
+
+        group.MapDelete("{id:guid}/contains/{linkId:guid}", async (Guid id, Guid linkId, string? rowVersion, CompositionService service, CancellationToken ct) =>
+            Results.Ok(await service.RemoveAsync(linkId, rowVersion, ct)));
 
         group.MapGet("lookups", async (ObjectService service, CancellationToken ct) => Results.Ok(await service.LookupsAsync(ct)));
 

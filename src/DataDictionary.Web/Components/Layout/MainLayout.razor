@@ -28,12 +28,14 @@
                 <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Home">Home</MudNavLink>
                 @if (Objects.CanRead)
                 {
-                    <MudNavLink Href="/objects" Icon="@Icons.Material.Filled.Category">Objects</MudNavLink>
-                    <MudNavLink Href="/items" Icon="@Icons.Material.Filled.ViewList">Fields</MudNavLink>
+                    <MudNavGroup Title="Your dictionary" Icon="@Icons.Material.Filled.MenuBook" Expanded="true">
+                        <MudNavLink Href="/objects" Icon="@Icons.Material.Filled.Category">Objects</MudNavLink>
+                        <MudNavLink Href="/items" Icon="@Icons.Material.Filled.ViewList">Fields</MudNavLink>
+                    </MudNavGroup>
                 }
                 @if (Catalogues.CanRead(CatalogueKind.Platform))
                 {
-                    <MudNavGroup Title="Catalogues" Icon="@Icons.Material.Filled.LibraryBooks" Expanded="true">
+                    <MudNavGroup Title="Reference data" Icon="@Icons.Material.Filled.LibraryBooks" Expanded="true">
                         @foreach (var kind in Enum.GetValues<CatalogueKind>())
                         {
                             <MudNavLink Href="@($"/catalogues/{CatalogueKinds.Slug(kind)}")">@CatalogueKinds.Title(kind)</MudNavLink>

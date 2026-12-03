@@ -7,6 +7,14 @@
 <PageTitle>Fields</PageTitle>
 <MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">Dictionary fields</MudText>
 
+<PageHelp>
+    Every field recorded about every object. Open a field to see and change its details. Use the object filter to see one object's fields.
+    @if (_filterLabel is not null)
+    {
+        <span> Showing only fields that use <strong>@_filterLabel</strong>. <MudLink Href="/items">Show all</MudLink></span>
+    }
+</PageHelp>
+
 @if (!Service.CanRead)
 {
     <AccessDenied />
@@ -93,6 +101,20 @@ else
     [SupplyParameterFromQuery(Name = "objectId")]
     public Guid? ObjectIdFromQuery { get; set; }
 
+    [SupplyParameterFromQuery(Name = "dataTypeId")]
+    public Guid? DataTypeIdFromQuery { get; set; }
+
+    [SupplyParameterFromQuery(Name = "classificationId")]
+    public Guid? ClassificationIdFromQuery { get; set; }
+
+    [SupplyParameterFromQuery(Name = "glossaryTermId")]
+    public Guid? GlossaryTermIdFromQuery { get; set; }
+
+    [SupplyParameterFromQuery(Name = "retentionScheduleId")]
+    public Guid? RetentionScheduleIdFromQuery { get; set; }
+
+    private string? _filterLabel;
+
     protected override async Task OnInitializedAsync()
     {
         if (Service.CanRead)
@@ -101,13 +123,25 @@ else
         }
     }
 
-    protected override void OnParametersSet() => _objectId = ObjectIdFromQuery;
+    protected override void OnParametersSet()
+    {
+        _objectId = ObjectIdFromQuery;
+        _filterLabel = DataTypeIdFromQuery is { } t ? _lookups.DataTypes.FirstOrDefault(d => d.Id == t)?.Name ?? "this data type"
+            : ClassificationIdFromQuery is { } c ? _lookups.ClassificationLevels.FirstOrDefault(d => d.Id == c)?.Name ?? "this classification"
+            : GlossaryTermIdFromQuery is { } g ? _lookups.GlossaryTerms.FirstOrDefault(d => d.Id == g)?.Name ?? "this glossary term"
+            : RetentionScheduleIdFromQuery is { } r ? _lookups.RetentionSchedules.FirstOrDefault(d => d.Id == r)?.Name ?? "this retention schedule"
+            : null;
+    }
 
     private async Task<GridData<ItemSummary>> LoadAsync(GridState<ItemSummary> state)
     {
         var sort = state.SortDefinitions.FirstOrDefault();
         var result = await Service.ListAsync(
-            new ItemQuery(_objectId, new PagedQuery(_search, sort?.SortBy, sort?.Descending ?? false, state.Page * state.PageSize, state.PageSize)), _showDeleted);
+            new ItemQuery(_objectId, new PagedQuery(_search, sort?.SortBy, sort?.Descending ?? false, state.Page * state.PageSize, state.PageSize))
+            {
+                DataTypeId = DataTypeIdFromQuery, ClassificationId = ClassificationIdFromQuery,
+                GlossaryTermId = GlossaryTermIdFromQuery, RetentionScheduleId = RetentionScheduleIdFromQuery,
+            }, _showDeleted);
         _total = result.Total;
         return new GridData<ItemSummary> { TotalItems = result.Total, Items = result.Items };
     }

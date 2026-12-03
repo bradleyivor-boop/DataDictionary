@@ -85,7 +85,11 @@ public sealed class ItemStore(DataDictionaryDbContext db, IClock clock, DbGate g
         var items = includeDeleted ? db.DictionaryItems.IgnoreQueryFilters() : db.DictionaryItems;
         var source = items.AsNoTracking()
             .Where(i => includeUnapproved || i.Revisions.Any(r => r.State == RevisionState.Approved))
-            .Where(i => query.ObjectId == null || i.ObjectId == query.ObjectId);
+            .Where(i => query.ObjectId == null || i.ObjectId == query.ObjectId)
+            .Where(i => query.DataTypeId == null || i.Revisions.Any(r => r.State != RevisionState.Superseded && r.DataTypeId == query.DataTypeId))
+            .Where(i => query.ClassificationId == null || i.Revisions.Any(r => r.State != RevisionState.Superseded && r.ClassificationId == query.ClassificationId))
+            .Where(i => query.GlossaryTermId == null || i.Revisions.Any(r => r.State != RevisionState.Superseded && r.GlossaryTermId == query.GlossaryTermId))
+            .Where(i => query.RetentionScheduleId == null || i.Revisions.Any(r => r.State != RevisionState.Superseded && r.RetentionScheduleId == query.RetentionScheduleId));
 
         var search = query.Paging.Search?.Trim();
         if (!string.IsNullOrEmpty(search))
@@ -277,8 +281,15 @@ public sealed class ItemStore(DataDictionaryDbContext db, IClock clock, DbGate g
             Visibility = ItemMapping.ToVisibility(ItemRules.Visibility(content, context.DataType)),
         };
         ItemMapping.ApplyContent(detail, content);
+        detail.DataTypeName = content.DataTypeId is { } typeId ? context.DataType?.Name ?? await NameAsync(db.DataTypes, typeId, cancellationToken) : null;
+        detail.ClassificationName = content.ClassificationId is { } levelId ? await NameAsync(db.ClassificationLevels, levelId, cancellationToken) : null;
+        detail.RetentionScheduleName = content.RetentionScheduleId is { } scheduleId ? await NameAsync(db.RetentionSchedules, scheduleId, cancellationToken) : null;
+        detail.GlossaryTermName = content.GlossaryTermId is { } termId ? await NameAsync(db.GlossaryTerms, termId, cancellationToken) : null;
         return detail;
     }
+
+    private static async Task<string?> NameAsync<T>(DbSet<T> set, Guid id, CancellationToken cancellationToken) where T : Entity =>
+        await set.AsNoTracking().IgnoreQueryFilters().Where(e => e.Id == id).Select(e => EF.Property<string>(e, "Name")).FirstOrDefaultAsync(cancellationToken);
 
     private async Task<ItemContent> InheritRetentionIfNewAsync(ItemDetail detail, ItemContent content, CancellationToken cancellationToken)
     {

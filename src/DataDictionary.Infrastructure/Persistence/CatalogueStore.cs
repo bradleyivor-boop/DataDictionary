@@ -14,10 +14,24 @@ public sealed class CatalogueStore(DataDictionaryDbContext db, DbGate gate) : IC
     }
 
     public Task<PagedResult<CatalogueEntry>> ListAsync(CatalogueKind kind, PagedQuery query, CancellationToken cancellationToken) =>
-        gate.RunAsync(() => ListAsyncCore(kind, query, cancellationToken));
+        gate.RunAsync(async () =>
+        {
+            var result = await ListAsyncCore(kind, query, cancellationToken);
+            await FillUsageAsync(kind, result.Items, cancellationToken);
+            return result;
+        });
 
     public Task<CatalogueEntry?> GetAsync(CatalogueKind kind, Guid id, CancellationToken cancellationToken) =>
-        gate.RunAsync(() => GetAsyncCore(kind, id, cancellationToken));
+        gate.RunAsync(async () =>
+        {
+            var entry = await GetAsyncCore(kind, id, cancellationToken);
+            if (entry is not null)
+            {
+                await FillUsageAsync(kind, [entry], cancellationToken);
+            }
+
+            return entry;
+        });
 
     public Task<CatalogueEntry> SaveAsync(CatalogueKind kind, CatalogueEntry entry, CancellationToken cancellationToken) =>
         gate.RunAsync(() => SaveAsyncCore(kind, entry, cancellationToken));
@@ -30,6 +44,69 @@ public sealed class CatalogueStore(DataDictionaryDbContext db, DbGate gate) : IC
 
     private const int UniqueIndexViolation = 2601;
     private const int UniqueConstraintViolation = 2627;
+
+    /// <summary>Counts, per entry, the objects and fields that use it, so the list can say "used by N" and link to them.</summary>
+    private async Task FillUsageAsync(CatalogueKind kind, IReadOnlyList<CatalogueEntry> entries, CancellationToken cancellationToken)
+    {
+        if (entries.Count == 0)
+        {
+            return;
+        }
+
+        var ids = entries.Select(e => e.Id).ToList();
+        var objects = new Dictionary<Guid, int>();
+        var fields = new Dictionary<Guid, int>();
+
+        switch (kind)
+        {
+            case CatalogueKind.Platform:
+                objects = await CountObjectsAsync(r => r.GoldenRecordPlatformId, ids, cancellationToken);
+                break;
+            case CatalogueKind.Domain:
+                objects = await db.DictionaryObjects.AsNoTracking().Where(o => o.DomainId != null && ids.Contains(o.DomainId.Value))
+                    .GroupBy(o => o.DomainId!.Value).Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.N, cancellationToken);
+                break;
+            case CatalogueKind.DataType:
+                fields = await CountFieldsAsync(r => r.DataTypeId, ids, cancellationToken);
+                break;
+            case CatalogueKind.Classification:
+                fields = await CountFieldsAsync(r => r.ClassificationId, ids, cancellationToken);
+                break;
+            case CatalogueKind.Retention:
+                objects = await CountObjectsAsync(r => r.RetentionScheduleId, ids, cancellationToken);
+                fields = await CountFieldsAsync(r => r.RetentionScheduleId, ids, cancellationToken);
+                break;
+            case CatalogueKind.Glossary:
+                fields = await CountFieldsAsync(r => r.GlossaryTermId, ids, cancellationToken);
+                break;
+            default:
+                break;
+        }
+
+        foreach (var entry in entries)
+        {
+            entry.UsedByObjects = objects.GetValueOrDefault(entry.Id);
+            entry.UsedByFields = fields.GetValueOrDefault(entry.Id);
+        }
+    }
+
+    private async Task<Dictionary<Guid, int>> CountObjectsAsync(Expression<Func<DataDictionary.Domain.Dictionary.DictionaryObjectRevision, Guid?>> key, List<Guid> ids, CancellationToken cancellationToken)
+    {
+        var rows = await db.DictionaryObjectRevisions.AsNoTracking()
+            .Where(r => r.State != DataDictionary.Domain.Dictionary.RevisionState.Superseded)
+            .Select(r => new { Key = EF.Property<Guid?>(r, ((MemberExpression)key.Body).Member.Name), r.ObjectId })
+            .Where(r => r.Key != null && ids.Contains(r.Key.Value)).ToListAsync(cancellationToken);
+        return rows.GroupBy(r => r.Key!.Value).ToDictionary(g => g.Key, g => g.Select(r => r.ObjectId).Distinct().Count());
+    }
+
+    private async Task<Dictionary<Guid, int>> CountFieldsAsync(Expression<Func<DataDictionary.Domain.Dictionary.DictionaryItemRevision, Guid?>> key, List<Guid> ids, CancellationToken cancellationToken)
+    {
+        var rows = await db.DictionaryItemRevisions.AsNoTracking()
+            .Where(r => r.State != DataDictionary.Domain.Dictionary.RevisionState.Superseded)
+            .Select(r => new { Key = EF.Property<Guid?>(r, ((MemberExpression)key.Body).Member.Name), r.ItemId })
+            .Where(r => r.Key != null && ids.Contains(r.Key.Value)).ToListAsync(cancellationToken);
+        return rows.GroupBy(r => r.Key!.Value).ToDictionary(g => g.Key, g => g.Select(r => r.ItemId).Distinct().Count());
+    }
 
     private async Task<PagedResult<CatalogueEntry>> ListAsyncCore(CatalogueKind kind, PagedQuery query, CancellationToken cancellationToken)
     {

@@ -42,6 +42,8 @@ builder.Services.AddScoped<ICatalogueStore, CatalogueStore>();
 builder.Services.AddScoped<CatalogueService>();
 builder.Services.AddScoped<IObjectStore, ObjectStore>();
 builder.Services.AddScoped<ObjectService>();
+builder.Services.AddScoped<ICompositionStore, CompositionStore>();
+builder.Services.AddScoped<CompositionService>();
 builder.Services.AddScoped<IItemStore, ItemStore>();
 builder.Services.AddScoped<ItemService>();
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();

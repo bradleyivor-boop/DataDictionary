@@ -3,6 +3,9 @@
 @using DataDictionary.Application.Catalogues
 @using DataDictionary.Application.Objects
 @inject ObjectService Service
+@inject CompositionService Composition
+@inject ItemService ItemsService
+@using DataDictionary.Application.Items
 @inject NavigationManager Navigation
 @inject IDialogService Dialogs
 @inject ISnackbar Snackbar
@@ -21,6 +24,25 @@ else if (_notFound)
 else if (_loaded)
 {
     <MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">@(_model.Id == Guid.Empty ? "New object" : _model.Name)</MudText>
+
+    <PageHelp>
+        An <strong>object</strong> is a business thing you hold data about. On this page you describe it, say who owns it,
+        which other objects it contains, and see the fields recorded about it. Domain and retention are picked from reference data.
+    </PageHelp>
+
+    @if (_model.Id != Guid.Empty)
+    {
+        <MudPaper Class="pa-3 mb-3" Elevation="0" Outlined="true" id="object-summary">
+            <MudText Typo="Typo.subtitle1" HtmlTag="h2">Summary</MudText>
+            <dl class="summary-list">
+                <dt>Domain</dt><dd>@(_model.DomainName ?? "None")</dd>
+                <dt>Owners</dt><dd>@_model.Owners.Count(o => o.Role == "Owner") owner(s), @_model.Owners.Count(o => o.Role == "Steward") steward(s)</dd>
+                <dt>Fields</dt><dd><MudLink Href="@($"/items?objectId={_model.Id}")">@_model.FieldCount field(s)</MudLink>, @_model.PiiFieldCount with personal data, @_model.SpecialCategoryFieldCount special category</dd>
+                <dt>Contains</dt><dd>@_relations.Contains.Count other object(s)</dd>
+                <dt>Used by</dt><dd>@_relations.UsedBy.Count object(s)</dd>
+            </dl>
+        </MudPaper>
+    }
 
     @if (_model.Id != Guid.Empty)
     {
@@ -99,13 +121,154 @@ else if (_loaded)
 
     @if (_model.Id != Guid.Empty)
     {
-        <MudStack Row="true" Class="mb-3">
-            <MudButton Variant="Variant.Outlined" Href="@($"/items?objectId={_model.Id}")" id="object-fields">Fields of this object</MudButton>
+        <MudText Typo="Typo.h5" HtmlTag="h2" Class="mb-1">Structure: what this object contains</MudText>
+        <MudText Typo="Typo.body2" Class="mb-2">
+            Some objects are made up of other objects (an Order contains Order lines). Say here which ones, and how many can occur.
+        </MudText>
+        @if (_relations.Contains.Count == 0)
+        {
+            <MudText Class="mb-2" id="contains-empty">This object does not contain other objects.</MudText>
+        }
+        else
+        {
+            <MudSimpleTable Dense="true" Class="mb-3" id="contains-table">
+                <thead><tr><th>Role</th><th>Contains</th><th>Minimum</th><th>Maximum</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var link in _relations.Contains)
+                    {
+                        <tr>
+                            <td>@link.RoleName</td>
+                            <td><MudLink Href="@($"/objects/{link.ChildObjectId}")">@link.ChildName</MudLink></td>
+                            <td>@link.MinOccurs</td>
+                            <td>@(link.MaxOccurs?.ToString() ?? "unbounded")</td>
+                            <td>
+                                @if (_relations.CanEditStructure)
+                                {
+                                    <MudButton Size="Size.Small" OnClick="() => EditLink(link)" aria-label="@($"Edit {link.RoleName}")">Edit</MudButton>
+                                    <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => RemoveLinkAsync(link)" aria-label="@($"Remove {link.RoleName}")">Remove</MudButton>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        }
+
+        @if (_relations.UsedBy.Count > 0)
+        {
+            <MudText Typo="Typo.body2" Class="mb-2" id="used-by">
+                Used by:
+                @foreach (var link in _relations.UsedBy)
+                {
+                    <MudLink Href="@($"/objects/{link.ParentObjectId}")" Class="mr-2">@link.ParentName (as "@link.RoleName")</MudLink>
+                }
+            </MudText>
+        }
+
+        @if (Service.CanWrite)
+        {
+            @if (!_relations.CanEditStructure)
+            {
+                <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">The structure of this object cannot be changed now: it is approved, retired or not a Draft. Changes go through a new Draft revision.</MudAlert>
+            }
+            else
+            {
+                <MudPaper Class="pa-4 mb-4" Elevation="0" Outlined="true">
+                    <MudText Typo="Typo.h6" HtmlTag="h3" Class="mb-2">@(_link.Id == Guid.Empty ? "Add a contained object" : "Change this link")</MudText>
+                    <MudSelect T="Guid" @bind-Value="_link.ChildObjectId" Label="Object to contain" Disabled="@(_link.Id != Guid.Empty)" Class="mb-2">
+                        @foreach (var option in _lookups.Objects.Where(o => o.Id != _model.Id))
+                        {
+                            <MudSelectItem T="Guid" Value="@option.Id">@option.Name</MudSelectItem>
+                        }
+                    </MudSelect>
+                    <MudTextField @bind-Value="_link.RoleName" Label="Role (what it is here, e.g. Lines)" MaxLength="200" Class="mb-2" />
+                    <MudNumericField T="int" @bind-Value="_link.MinOccurs" Label="Minimum occurrences" Min="0" Class="mb-2" />
+                    <MudNumericField T="int?" @bind-Value="_link.MaxOccurs" Label="Maximum occurrences (empty = unbounded)" Min="1" Class="mb-2" />
+                    @if (_linkError is not null)
+                    {
+                        <MudAlert Severity="Severity.Error" Class="mb-2" role="alert" id="link-error"><strong>@_linkRuleId</strong> @_linkError</MudAlert>
+                    }
+                    <MudStack Row="true">
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveLinkAsync" Disabled="_busy" id="save-link">@(_link.Id == Guid.Empty ? "Add" : "Save link")</MudButton>
+                        @if (_link.Id != Guid.Empty)
+                        {
+                            <MudButton OnClick="CancelLinkEdit">Cancel</MudButton>
+                        }
+                    </MudStack>
+                </MudPaper>
+            }
+        }
+
+        <MudText Typo="Typo.h5" HtmlTag="h2" Class="mb-1">Fields of this object</MudText>
+        <MudText Typo="Typo.body2" Class="mb-2">
+            A field is one piece of data recorded about this object. Its data type, classification and retention are picked from reference data.
+        </MudText>
+        <MudStack Row="true" Class="mb-2">
+            <MudButton Variant="Variant.Outlined" Href="@($"/items?objectId={_model.Id}")" id="object-fields">All fields of this object</MudButton>
             @if (Service.CanWrite)
             {
                 <MudButton Variant="Variant.Outlined" Href="@($"/items/new?objectId={_model.Id}")">Add a field</MudButton>
             }
         </MudStack>
+        @if (_fields.Count > 0)
+        {
+            <MudSimpleTable Dense="true" Class="mb-3" id="fields-table">
+                <thead><tr><th>Field</th><th>Label</th><th>Data type</th><th>Classification</th><th>Requirement</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var field in _fields)
+                    {
+                        <tr>
+                            <td><MudLink Href="@($"/items/{field.Id}")">@field.FieldName</MudLink></td>
+                            <td>@field.FieldLabel</td>
+                            <td>@field.DataTypeName</td>
+                            <td>@field.ClassificationName</td>
+                            <td>@field.Requirement</td>
+                            <td>
+                                @if (field.IsSpecialCategory)
+                                {
+                                    <MudChip T="string" Size="Size.Small" Color="Color.Warning">Special category</MudChip>
+                                }
+                                else if (field.ContainsPii)
+                                {
+                                    <MudChip T="string" Size="Size.Small">PII</MudChip>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        }
+
+        <MudExpansionPanels Class="mb-4" MultiExpansion="true">
+            <MudExpansionPanel Text="@($"All fields including contained objects ({_canonical.Count})")" id="canonical-panel">
+                <MudText Typo="Typo.body2" Class="mb-2">
+                    Read-only. This object's own fields first, then the fields of each object it contains, tagged with the path to get there.
+                </MudText>
+                @if (_canonical.Count == 0)
+                {
+                    <MudText>No fields yet.</MudText>
+                }
+                else
+                {
+                    <MudSimpleTable Dense="true" id="canonical-table">
+                        <thead><tr><th>Path</th><th>Object</th><th>Field</th><th>Data type</th><th>Classification</th></tr></thead>
+                        <tbody>
+                            @foreach (var field in _canonical)
+                            {
+                                <tr>
+                                    <td>@(field.IsOwn ? "(this object)" : field.Path)</td>
+                                    <td>@field.ObjectName@(field.ObjectIsRetired ? " (retired)" : "")</td>
+                                    <td><MudLink Href="@($"/items/{field.ItemId}")">@field.FieldName</MudLink></td>
+                                    <td>@field.DataTypeName</td>
+                                    <td>@field.ClassificationName</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+                }
+            </MudExpansionPanel>
+        </MudExpansionPanels>
+
         <MudText Typo="Typo.h5" HtmlTag="h2" Class="mb-2">Ownership</MudText>
         @if (_model.Owners.Count == 0)
         {
@@ -175,6 +338,11 @@ else if (_loaded)
             </MudPaper>
         }
     }
+
+    @if (_model.Id != Guid.Empty)
+    {
+        <LineagePlaceholder What="object" />
+    }
 }
 
 @code {
@@ -182,6 +350,12 @@ else if (_loaded)
     private static readonly string[] OwnerRoles = ["Owner", "Steward", "Custodian", "Stakeholder"];
     private static readonly string[] PrincipalTypes = ["User", "Group", "External"];
 
+    private ObjectRelations _relations = new();
+    private IReadOnlyList<CanonicalField> _canonical = [];
+    private IReadOnlyList<ItemSummary> _fields = [];
+    private CompositionEntry _link = new();
+    private string? _linkError;
+    private string? _linkRuleId;
     private ObjectDetail _model = new() { IsEditable = true };
     private ObjectLookups _lookups = new();
     private OwnerEntry _newOwner = new();
@@ -224,7 +398,77 @@ else if (_loaded)
             }
         }
 
+        if (_model.Id != Guid.Empty)
+        {
+            await LoadStructureAsync();
+        }
+
         _loaded = true;
+    }
+
+    private async Task LoadStructureAsync()
+    {
+        _relations = await Composition.RelationsAsync(_model.Id);
+        _canonical = await Composition.CanonicalListAsync(_model.Id);
+        _fields = (await ItemsService.ListAsync(new ItemQuery(_model.Id, new PagedQuery(null, null, false, 0, 10)))).Items;
+    }
+
+    private void EditLink(CompositionEntry link)
+    {
+        _link = new CompositionEntry
+        {
+            Id = link.Id, ParentObjectId = link.ParentObjectId, ChildObjectId = link.ChildObjectId, RoleName = link.RoleName,
+            MinOccurs = link.MinOccurs, MaxOccurs = link.MaxOccurs, RowVersion = link.RowVersion,
+        };
+        _linkError = null;
+    }
+
+    private void CancelLinkEdit()
+    {
+        _link = new CompositionEntry();
+        _linkError = null;
+    }
+
+    private async Task SaveLinkAsync()
+    {
+        _linkError = null;
+        _linkRuleId = null;
+        _busy = true;
+        try
+        {
+            _link.ParentObjectId = _model.Id;
+            _relations = _link.Id == Guid.Empty ? await Composition.AddAsync(_link) : await Composition.UpdateAsync(_link);
+            _link = new CompositionEntry();
+            _canonical = await Composition.CanonicalListAsync(_model.Id);
+        }
+        catch (BusinessRuleException ex)
+        {
+            _linkRuleId = ex.RuleId;
+            _linkError = ex.Message;
+        }
+        catch (ConcurrencyConflictException ex)
+        {
+            _linkRuleId = "Conflict";
+            _linkError = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task RemoveLinkAsync(CompositionEntry link)
+    {
+        try
+        {
+            _relations = await Composition.RemoveAsync(link.Id, link.RowVersion);
+            _canonical = await Composition.CanonicalListAsync(_model.Id);
+        }
+        catch (BusinessRuleException ex)
+        {
+            _linkRuleId = ex.RuleId;
+            _linkError = ex.Message;
+        }
     }
 
     private async Task SaveAsync()

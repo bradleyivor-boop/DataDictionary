@@ -73,3 +73,23 @@ internal sealed class ObjectOwnershipConfiguration : IEntityTypeConfiguration<Ob
             .IsUnique().HasFilter("[IsDeleted] = 0");
     }
 }
+
+internal sealed class ObjectCompositionConfiguration : IEntityTypeConfiguration<ObjectComposition>
+{
+    public void Configure(EntityTypeBuilder<ObjectComposition> b)
+    {
+        b.MapBase("ObjectCompositions");
+        b.Property(e => e.RoleName).HasMaxLength(ObjectComposition.RoleNameMaxLength).IsRequired();
+        b.HasOne<DictionaryObject>().WithMany().HasForeignKey(e => e.ParentObjectId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<DictionaryObject>().WithMany().HasForeignKey(e => e.ChildObjectId).OnDelete(DeleteBehavior.Restrict);
+        b.ToTable("ObjectCompositions", t =>
+        {
+            t.HasCheckConstraint("CK_ObjectCompositions_Different", "[ParentObjectId] <> [ChildObjectId]");
+            t.HasCheckConstraint("CK_ObjectCompositions_Occurs", "[MinOccurs] >= 0 AND ([MaxOccurs] IS NULL OR [MaxOccurs] >= CASE WHEN [MinOccurs] > 1 THEN [MinOccurs] ELSE 1 END)");
+        });
+
+        // R-COMP-03: a role name is unique within its parent.
+        b.UniqueAmongLive(nameof(ObjectComposition.ParentObjectId), nameof(ObjectComposition.RoleName));
+        b.HasIndex(nameof(ObjectComposition.ChildObjectId));
+    }
+}

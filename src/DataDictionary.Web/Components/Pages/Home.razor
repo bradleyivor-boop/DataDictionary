@@ -1,0 +1,95 @@
+@page "/"
+@using DataDictionary.Application.Catalogues
+@using DataDictionary.Application.Items
+@using DataDictionary.Application.Objects
+@inject ObjectService Objects
+@inject ItemService Items
+@inject CatalogueService Catalogues
+
+<PageTitle>Data Dictionary</PageTitle>
+<MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">Data Dictionary</MudText>
+
+<PageHelp>
+    The Data Dictionary describes your organisation's data: <strong>what things you hold data about</strong> (objects),
+    <strong>what is recorded about each one</strong> (fields), and <strong>the shared lists</strong> those descriptions are chosen from (reference data).
+    This page shows how the pieces fit together.
+</PageHelp>
+
+@if (!Objects.CanRead)
+{
+    <AccessDenied />
+}
+else
+{
+    <MudGrid Class="mb-4">
+        <MudItem xs="12" md="7">
+            <MudPaper Class="pa-4 h-100" Outlined="true" Elevation="0">
+                <MudText Typo="Typo.h6" HtmlTag="h2">Your data dictionary</MudText>
+                <MudText Typo="Typo.body2" Class="mb-3">What Stewards describe. This is the content of the dictionary.</MudText>
+                <ol class="home-steps">
+                    <li>
+                        <strong><MudLink Href="/objects">Objects</MudLink></strong>: a business thing you hold data about, such as <em>Customer</em> or <em>Order</em>.
+                        An object belongs to a data domain, has an Owner, and can <em>contain</em> other objects (an Order contains Order lines).
+                    </li>
+                    <li>
+                        <strong><MudLink Href="/items">Fields</MudLink></strong>: one piece of data recorded about an object, such as <em>Customer name</em> or <em>Order date</em>.
+                        Each field says what it means, its type and size, whether it is required, and how sensitive it is.
+                    </li>
+                    <li>
+                        <strong>Sources and lineage</strong> (coming later): which databases and columns the data comes from and where it goes.
+                    </li>
+                </ol>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" md="5">
+            <MudPaper Class="pa-4 h-100" Outlined="true" Elevation="0">
+                <MudText Typo="Typo.h6" HtmlTag="h2">Reference data</MudText>
+                <MudText Typo="Typo.body2" Class="mb-3">
+                    Shared lists maintained centrally (by Admins). A field <em>picks</em> from these; it does not define them.
+                </MudText>
+                <ul class="home-reference">
+                    @foreach (var kind in Enum.GetValues<CatalogueKind>())
+                    {
+                        <li><MudLink Href="@($"/catalogues/{CatalogueKinds.Slug(kind)}")">@CatalogueKinds.Title(kind)</MudLink>: @Describe(kind)</li>
+                    }
+                </ul>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+
+    <MudPaper Class="pa-4 mb-4" Outlined="true" Elevation="0" id="how-it-fits">
+        <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-2">How it fits together: an example</MudText>
+        <pre class="home-diagram" aria-label="Example: Order contains Order line; each object has fields; fields pick from reference data">Domain: Sales                       (reference data: picked, not typed)
+   |
+   +-- Object: Order  ........ Owner: Ada
+   |      +-- contains --&gt; Object: Order line  (role "Lines", 1 to many)
+   |      |                    +-- Field: Quantity   -- type: Whole number (reference data)
+   |      +-- Field: OrderDate -- type: Date, classification: Internal (reference data)
+   |      +-- Field: CustomerEmail -- glossary term: Email address, retention: 7 years (reference data)
+   +-- Object: Customer</pre>
+        <MudText Typo="Typo.body2">
+            <strong>Specific to a field:</strong> its name, label, description, size, whether it is required, example value and privacy flags are
+            <em>typed in</em> on that field.
+            <strong>Picked from reference data:</strong> its data type, classification, retention schedule and glossary term are
+            <em>chosen from a shared list</em>, so every field uses the same words.
+        </MudText>
+    </MudPaper>
+
+    <MudStack Row="true">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/objects">Browse objects</MudButton>
+        <MudButton Variant="Variant.Outlined" Href="/items">Browse fields</MudButton>
+    </MudStack>
+}
+
+@code {
+    private static string Describe(CatalogueKind kind) => kind switch
+    {
+        CatalogueKind.Domain => "areas of the business that group objects (Sales, Finance)",
+        CatalogueKind.DataType => "the kinds of value a field can hold (text, whole number, date)",
+        CatalogueKind.Classification => "how sensitive a field is (Public to Restricted)",
+        CatalogueKind.Retention => "how long data is kept and what happens after",
+        CatalogueKind.Glossary => "agreed business terms a field can point to",
+        CatalogueKind.Platform => "technologies and systems (SQL Server, Salesforce)",
+        _ => "",
+    };
+}

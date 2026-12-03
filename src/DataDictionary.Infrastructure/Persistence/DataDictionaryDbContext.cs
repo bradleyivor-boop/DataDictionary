@@ -26,6 +26,8 @@ public class DataDictionaryDbContext(DbContextOptions<DataDictionaryDbContext> o
 
     public DbSet<ObjectOwnership> ObjectOwnerships => Set<ObjectOwnership>();
 
+    public DbSet<ObjectComposition> ObjectCompositions => Set<ObjectComposition>();
+
     public DbSet<DictionaryItem> DictionaryItems => Set<DictionaryItem>();
 
     public DbSet<DictionaryItemRevision> DictionaryItemRevisions => Set<DictionaryItemRevision>();

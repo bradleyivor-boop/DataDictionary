@@ -1,0 +1,8 @@
+<MudAlert Severity="Severity.Normal" Variant="Variant.Outlined" Dense="true" Icon="@Icons.Material.Outlined.Info" Class="mb-3 page-help" role="note">
+    @ChildContent
+</MudAlert>
+
+@code {
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

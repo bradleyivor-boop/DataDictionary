@@ -17,6 +17,12 @@ else
     <PageTitle>@CatalogueKinds.Title(_kind)</PageTitle>
     <MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">@CatalogueKinds.Title(_kind)</MudText>
 
+    <PageHelp>
+        <strong>Reference data.</strong> @Explain(_kind) Fields and objects <em>pick</em> from this list; they cannot change it.
+        @(Service.CanWrite(_kind) ? "You can add and change entries." : "Only an administrator maintains this list.")
+        An entry that is in use is deactivated, never deleted.
+    </PageHelp>
+
     <MudStack Row="true" Class="mb-2" AlignItems="AlignItems.Center">
         <MudTextField T="string" Label="Search by name" Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true"
                       DebounceInterval="300" OnDebounceIntervalElapsed="OnSearchAsync" Clearable="true" />
@@ -60,6 +66,22 @@ else
                     break;
             }
             <PropertyColumn Property="x => x.IsActive" Title="Active" />
+            <TemplateColumn T="CatalogueEntry" Title="Used by" Sortable="false">
+                <CellTemplate>
+                    @if (context.Item.UsedByObjects == 0 && context.Item.UsedByFields == 0)
+                    {
+                        <span>not used</span>
+                    }
+                    @if (context.Item.UsedByObjects > 0)
+                    {
+                        <MudLink Href="@ObjectsLink(context.Item.Id)" Class="mr-2">@context.Item.UsedByObjects object(s)</MudLink>
+                    }
+                    @if (context.Item.UsedByFields > 0)
+                    {
+                        <MudLink Href="@FieldsLink(context.Item.Id)">@context.Item.UsedByFields field(s)</MudLink>
+                    }
+                </CellTemplate>
+            </TemplateColumn>
             @if (Service.CanWrite(_kind))
             {
                 <TemplateColumn Title="Actions" Sortable="false">
@@ -95,6 +117,34 @@ else
             _ = _grid.ReloadServerData();
         }
     }
+
+    private string ObjectsLink(Guid id) => _kind switch
+    {
+        CatalogueKind.Domain => $"/objects?domainId={id}",
+        CatalogueKind.Platform => $"/objects?platformId={id}",
+        CatalogueKind.Retention => $"/objects?retentionScheduleId={id}",
+        _ => "/objects",
+    };
+
+    private string FieldsLink(Guid id) => _kind switch
+    {
+        CatalogueKind.DataType => $"/items?dataTypeId={id}",
+        CatalogueKind.Classification => $"/items?classificationId={id}",
+        CatalogueKind.Glossary => $"/items?glossaryTermId={id}",
+        CatalogueKind.Retention => $"/items?retentionScheduleId={id}",
+        _ => "/items",
+    };
+
+    private static string Explain(CatalogueKind kind) => kind switch
+    {
+        CatalogueKind.Domain => "Data domains are areas of the business (Sales, Finance) that group objects.",
+        CatalogueKind.DataType => "Data types are the kinds of value a field can hold, and decide which size settings apply.",
+        CatalogueKind.Classification => "Classification levels say how sensitive a field is.",
+        CatalogueKind.Retention => "Retention schedules say how long data is kept and what happens afterwards.",
+        CatalogueKind.Glossary => "Glossary terms are agreed business words a field can point to.",
+        CatalogueKind.Platform => "Platforms are the technologies and systems data lives in.",
+        _ => "",
+    };
 
     private async Task<GridData<CatalogueEntry>> LoadAsync(GridState<CatalogueEntry> state)
     {

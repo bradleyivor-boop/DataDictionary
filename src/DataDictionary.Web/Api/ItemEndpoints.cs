@@ -10,9 +10,14 @@ public static class ItemEndpoints
     {
         var group = app.MapGroup("/api/items").AddEndpointFilter(CatalogueEndpoints.HandleErrorsAsync);
 
-        group.MapGet("", async (Guid? objectId, string? search, string? sort, bool? desc, int? skip, int? take, bool? includeDeleted, ItemService service, CancellationToken ct) =>
+        group.MapGet("", async (Guid? objectId, Guid? dataTypeId, Guid? classificationId, Guid? glossaryTermId, Guid? retentionScheduleId,
+                string? search, string? sort, bool? desc, int? skip, int? take, bool? includeDeleted, ItemService service, CancellationToken ct) =>
             Results.Ok(await service.ListAsync(
-                new ItemQuery(objectId, new PagedQuery(search, sort, desc ?? false, skip ?? 0, take ?? 25)), includeDeleted ?? false, ct)));
+                new ItemQuery(objectId, new PagedQuery(search, sort, desc ?? false, skip ?? 0, take ?? 25))
+                {
+                    DataTypeId = dataTypeId, ClassificationId = classificationId, GlossaryTermId = glossaryTermId, RetentionScheduleId = retentionScheduleId,
+                },
+                includeDeleted ?? false, ct)));
 
         group.MapGet("lookups", async (ItemService service, CancellationToken ct) => Results.Ok(await service.LookupsAsync(ct)));
 

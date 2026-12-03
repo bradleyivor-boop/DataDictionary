@@ -19,10 +19,10 @@ public sealed class ObjectService(IObjectStore store, ICurrentUser user)
 
     private bool SeesUnapproved => user.IsAuthenticated && user.Roles.Any(r => SeeUnapprovedRoles.Contains(r));
 
-    public Task<PagedResult<ObjectSummary>> ListAsync(PagedQuery query, bool includeDeleted = false, CancellationToken cancellationToken = default)
+    public Task<PagedResult<ObjectSummary>> ListAsync(PagedQuery query, bool includeDeleted = false, ObjectFilter? filter = null, CancellationToken cancellationToken = default)
     {
         RequireRead();
-        return store.ListAsync(query, SeesUnapproved, includeDeleted && CanWrite, cancellationToken);
+        return store.ListAsync(query, filter ?? ObjectFilter.None, SeesUnapproved, includeDeleted && CanWrite, cancellationToken);
     }
 
     public async Task<ObjectDetail> GetAsync(Guid id, CancellationToken cancellationToken = default)

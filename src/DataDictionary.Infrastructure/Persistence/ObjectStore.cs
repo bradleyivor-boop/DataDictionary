@@ -14,8 +14,8 @@ public sealed class ObjectStore(DataDictionaryDbContext db, DbGate gate) : IObje
     {
     }
 
-    public Task<PagedResult<ObjectSummary>> ListAsync(PagedQuery query, bool includeUnapproved, bool includeDeleted, CancellationToken cancellationToken) =>
-        gate.RunAsync(() => ListAsyncCore(query, includeUnapproved, includeDeleted, cancellationToken));
+    public Task<PagedResult<ObjectSummary>> ListAsync(PagedQuery query, ObjectFilter filter, bool includeUnapproved, bool includeDeleted, CancellationToken cancellationToken) =>
+        gate.RunAsync(() => ListAsyncCore(query, filter, includeUnapproved, includeDeleted, cancellationToken));
 
     public Task<ObjectDetail?> GetAsync(Guid id, bool includeUnapproved, CancellationToken cancellationToken) =>
         gate.RunAsync(() => GetAsyncCore(id, includeUnapproved, cancellationToken));
@@ -42,6 +42,8 @@ public sealed class ObjectStore(DataDictionaryDbContext db, DbGate gate) : IObje
     private const int UniqueConstraintViolation = 2627;
 
     // Member-initialiser projection (not a constructor call) so that search and sort can still be translated to SQL.
+    private readonly record struct FieldCounts(int Fields, int Pii, int Special);
+
     private sealed class Row
     {
         public Guid Id { get; init; }
@@ -63,11 +65,14 @@ public sealed class ObjectStore(DataDictionaryDbContext db, DbGate gate) : IObje
         public bool IsDeleted { get; init; }
     }
 
-    private async Task<PagedResult<ObjectSummary>> ListAsyncCore(PagedQuery query, bool includeUnapproved, bool includeDeleted, CancellationToken cancellationToken)
+    private async Task<PagedResult<ObjectSummary>> ListAsyncCore(PagedQuery query, ObjectFilter filter, bool includeUnapproved, bool includeDeleted, CancellationToken cancellationToken)
     {
         var objects = includeDeleted ? db.DictionaryObjects.IgnoreQueryFilters() : db.DictionaryObjects;
         var rows = objects.AsNoTracking()
             .Where(o => includeUnapproved || o.Revisions.Any(r => r.State == RevisionState.Approved))
+            .Where(o => filter.DomainId == null || o.DomainId == filter.DomainId)
+            .Where(o => filter.RetentionScheduleId == null || o.Revisions.Any(r => r.State != RevisionState.Superseded && r.RetentionScheduleId == filter.RetentionScheduleId))
+            .Where(o => filter.GoldenRecordPlatformId == null || o.Revisions.Any(r => r.State != RevisionState.Superseded && r.GoldenRecordPlatformId == filter.GoldenRecordPlatformId))
             .Select(o => new Row
             {
                 Id = o.Id,
@@ -107,7 +112,18 @@ public sealed class ObjectStore(DataDictionaryDbContext db, DbGate gate) : IObje
     {
         var obj = await db.DictionaryObjects.AsNoTracking().Include(o => o.Revisions).Include(o => o.Owners)
             .FirstOrDefaultAsync(o => o.Id == id, cancellationToken);
-        return obj is null ? null : ToDetail(obj, includeUnapproved);
+        if (obj is null)
+        {
+            return null;
+        }
+
+        var domainName = obj.DomainId is { } domainId
+            ? await db.DataDomains.AsNoTracking().IgnoreQueryFilters().Where(d => d.Id == domainId).Select(d => d.Name).FirstOrDefaultAsync(cancellationToken)
+            : null;
+        var items = await db.DictionaryItems.AsNoTracking().Include(i => i.Revisions).Where(i => i.ObjectId == id).ToListAsync(cancellationToken);
+        var shown = items.Select(i => includeUnapproved ? i.WorkingRevision ?? i.CurrentRevision : i.CurrentRevision).Where(r => r is not null).ToList();
+        var counts = new FieldCounts(shown.Count, shown.Count(r => r!.ContainsPii), shown.Count(r => r!.IsSpecialCategory));
+        return ToDetail(obj, includeUnapproved, counts, domainName);
     }
 
     private async Task<ObjectDetail> SaveAsyncCore(ObjectDetail detail, CancellationToken cancellationToken)
@@ -154,6 +170,12 @@ public sealed class ObjectStore(DataDictionaryDbContext db, DbGate gate) : IObje
             item.Delete();
         }
 
+        // The links to and from this object go with it, so nothing is left pointing at a deleted object.
+        foreach (var link in await db.ObjectCompositions.Where(c => c.ParentObjectId == id || c.ChildObjectId == id).ToListAsync(cancellationToken))
+        {
+            link.MarkDeleted();
+        }
+
         await SaveChangesAsync("R-OBJ-01", cancellationToken);
     }
 
@@ -172,6 +194,11 @@ public sealed class ObjectStore(DataDictionaryDbContext db, DbGate gate) : IObje
         foreach (var item in items)
         {
             item.RestoreWithChildren();
+        }
+
+        foreach (var link in await db.ObjectCompositions.IgnoreQueryFilters().Where(c => (c.ParentObjectId == id || c.ChildObjectId == id) && c.IsDeleted).ToListAsync(cancellationToken))
+        {
+            link.Restore();
         }
 
         await SaveChangesAsync("R-OBJ-01", cancellationToken);
@@ -204,6 +231,7 @@ public sealed class ObjectStore(DataDictionaryDbContext db, DbGate gate) : IObje
 
     private async Task<ObjectLookups> LookupsAsyncCore(CancellationToken cancellationToken) => new()
     {
+        Objects = await db.DictionaryObjects.AsNoTracking().OrderBy(o => o.Name).Select(o => new LookupItem(o.Id, o.Name)).ToListAsync(cancellationToken),
         Domains = await db.DataDomains.AsNoTracking().OrderBy(d => d.Name).Select(d => new LookupItem(d.Id, d.Name)).ToListAsync(cancellationToken),
         Platforms = await db.Platforms.AsNoTracking().Where(p => p.IsActive).OrderBy(p => p.Name).Select(p => new LookupItem(p.Id, p.Name)).ToListAsync(cancellationToken),
         RetentionSchedules = await db.RetentionSchedules.AsNoTracking().Where(r => r.IsActive).OrderBy(r => r.Name).Select(r => new LookupItem(r.Id, r.Name)).ToListAsync(cancellationToken),
@@ -273,7 +301,7 @@ public sealed class ObjectStore(DataDictionaryDbContext db, DbGate gate) : IObje
         }
     }
 
-    private static ObjectDetail? ToDetail(DictionaryObject obj, bool includeUnapproved)
+    private static ObjectDetail? ToDetail(DictionaryObject obj, bool includeUnapproved, FieldCounts counts, string? domainName)
     {
         var revision = includeUnapproved ? obj.WorkingRevision ?? obj.CurrentRevision : obj.CurrentRevision;
         if (revision is null)
@@ -326,6 +354,10 @@ public sealed class ObjectStore(DataDictionaryDbContext db, DbGate gate) : IObje
                 Id = o.Id, Role = o.Role.ToString(), PrincipalType = o.PrincipalType.ToString(),
                 PrincipalId = o.PrincipalId, DisplayName = o.DisplayName, Email = o.Email,
             }).ToList(),
+            DomainName = domainName,
+            FieldCount = counts.Fields,
+            PiiFieldCount = counts.Pii,
+            SpecialCategoryFieldCount = counts.Special,
             Warnings = warnings,
         };
     }

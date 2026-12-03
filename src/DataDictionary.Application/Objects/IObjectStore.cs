@@ -6,7 +6,7 @@ namespace DataDictionary.Application.Objects;
 public interface IObjectStore
 {
     /// <param name="includeUnapproved">Stewards and above see Draft and Proposed content; Readers see only approved content (plan.md section 4.2).</param>
-    Task<PagedResult<ObjectSummary>> ListAsync(PagedQuery query, bool includeUnapproved, bool includeDeleted, CancellationToken cancellationToken);
+    Task<PagedResult<ObjectSummary>> ListAsync(PagedQuery query, ObjectFilter filter, bool includeUnapproved, bool includeDeleted, CancellationToken cancellationToken);
 
     Task<ObjectDetail?> GetAsync(Guid id, bool includeUnapproved, CancellationToken cancellationToken);
 

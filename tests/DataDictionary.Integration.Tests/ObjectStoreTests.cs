@@ -135,8 +135,8 @@ public class ObjectStoreTests(LocalDbFixture fixture) : IAsyncLifetime
             await s.DeleteAsync(obj.Id, current.RowVersion, CancellationToken.None);
             return 0;
         });
-        (await WithStoreAsync(s => s.ListAsync(All, true, false, CancellationToken.None))).Total.ShouldBe(0);
-        (await WithStoreAsync(s => s.ListAsync(All, true, true, CancellationToken.None))).Items.ShouldHaveSingleItem().IsDeleted.ShouldBeTrue();
+        (await WithStoreAsync(s => s.ListAsync(All, ObjectFilter.None, true, false, CancellationToken.None))).Total.ShouldBe(0);
+        (await WithStoreAsync(s => s.ListAsync(All, ObjectFilter.None, true, true, CancellationToken.None))).Items.ShouldHaveSingleItem().IsDeleted.ShouldBeTrue();
 
         var restored = await WithStoreAsync(s => s.RestoreAsync(obj.Id, CancellationToken.None));
         restored.Owners.ShouldHaveSingleItem();
@@ -182,8 +182,8 @@ public class ObjectStoreTests(LocalDbFixture fixture) : IAsyncLifetime
             await db.Database.ExecuteSqlRawAsync("UPDATE DictionaryObjectRevisions SET State = 'Approved' WHERE ObjectId = {0}", approved.Id);
         }
 
-        (await WithStoreAsync(s => s.ListAsync(All, true, false, CancellationToken.None))).Total.ShouldBe(2);
-        var readerList = await WithStoreAsync(s => s.ListAsync(All, false, false, CancellationToken.None));
+        (await WithStoreAsync(s => s.ListAsync(All, ObjectFilter.None, true, false, CancellationToken.None))).Total.ShouldBe(2);
+        var readerList = await WithStoreAsync(s => s.ListAsync(All, ObjectFilter.None, false, false, CancellationToken.None));
         readerList.Items.Select(i => i.Name).ShouldBe(["Approved one"]);
 
         (await WithStoreAsync(s => s.GetAsync(draft.Id, false, CancellationToken.None))).ShouldBeNull();
@@ -209,17 +209,17 @@ public class ObjectStoreTests(LocalDbFixture fixture) : IAsyncLifetime
             await SaveAsync(detail);
         }
 
-        var page = await WithStoreAsync(s => s.ListAsync(new PagedQuery(null, null, false, 10, 10), true, false, CancellationToken.None));
+        var page = await WithStoreAsync(s => s.ListAsync(new PagedQuery(null, null, false, 10, 10), ObjectFilter.None, true, false, CancellationToken.None));
         page.Total.ShouldBe(12);
         page.Items.Select(i => i.Name).ShouldBe(["Object 11", "Object 12"]);
 
-        var first = (await WithStoreAsync(s => s.ListAsync(new PagedQuery("object 01", null, false, 0, 10), true, false, CancellationToken.None))).Items.Single();
+        var first = (await WithStoreAsync(s => s.ListAsync(new PagedQuery("object 01", null, false, 0, 10), ObjectFilter.None, true, false, CancellationToken.None))).Items.Single();
         first.DomainName.ShouldBe("Finance");
         first.ObjectType.ShouldBe("MasterData");
         first.RevisionState.ShouldBe("Draft");
 
-        (await WithStoreAsync(s => s.ListAsync(new PagedQuery(null, "Name", true, 0, 1), true, false, CancellationToken.None))).Items.Single().Name.ShouldBe("Object 12");
-        (await WithStoreAsync(s => s.ListAsync(new PagedQuery(null, "x; DROP", false, 0, 1), true, false, CancellationToken.None))).Items.Single().Name.ShouldBe("Object 01");
+        (await WithStoreAsync(s => s.ListAsync(new PagedQuery(null, "Name", true, 0, 1), ObjectFilter.None, true, false, CancellationToken.None))).Items.Single().Name.ShouldBe("Object 12");
+        (await WithStoreAsync(s => s.ListAsync(new PagedQuery(null, "x; DROP", false, 0, 1), ObjectFilter.None, true, false, CancellationToken.None))).Items.Single().Name.ShouldBe("Object 01");
     }
 
     [Fact]

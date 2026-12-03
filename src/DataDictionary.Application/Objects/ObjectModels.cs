@@ -67,6 +67,14 @@ public sealed class ObjectDetail
 
     public string? RowVersion { get; set; }
 
+    public string? DomainName { get; set; }
+
+    public int FieldCount { get; set; }
+
+    public int PiiFieldCount { get; set; }
+
+    public int SpecialCategoryFieldCount { get; set; }
+
     public List<OwnerEntry> Owners { get; set; } = [];
 
     public List<string> Warnings { get; set; } = [];
@@ -74,9 +82,17 @@ public sealed class ObjectDetail
 
 public sealed class ObjectLookups
 {
+    public IReadOnlyList<Catalogues.LookupItem> Objects { get; init; } = [];
+
     public IReadOnlyList<Catalogues.LookupItem> Domains { get; init; } = [];
 
     public IReadOnlyList<Catalogues.LookupItem> Platforms { get; init; } = [];
 
     public IReadOnlyList<Catalogues.LookupItem> RetentionSchedules { get; init; } = [];
+}
+
+/// <summary>Which objects to list: all, or those using one reference-data entry.</summary>
+public sealed record ObjectFilter(Guid? DomainId, Guid? RetentionScheduleId, Guid? GoldenRecordPlatformId)
+{
+    public static ObjectFilter None { get; } = new(null, null, null);
 }

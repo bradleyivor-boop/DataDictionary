@@ -1,0 +1,12 @@
+<MudPaper Class="pa-3 my-3" Elevation="0" Outlined="true" id="lineage-placeholder">
+    <MudText Typo="Typo.subtitle1" HtmlTag="h3">Lineage and sources</MudText>
+    <MudText Typo="Typo.body2">
+        Where this @What comes from and where it goes (databases, tables, columns and mappings) will appear here in a later release.
+        Nothing is lost: it is planned, not forgotten.
+    </MudText>
+</MudPaper>
+
+@code {
+    [Parameter]
+    public string What { get; set; } = "data";
+}

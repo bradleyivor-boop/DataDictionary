@@ -25,6 +25,29 @@ else if (_loaded)
 
     <MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">@(_model.Id == Guid.Empty ? "New field" : $"{_model.ObjectName}.{_model.FieldName}")</MudText>
 
+    <PageHelp>
+        A <strong>field</strong> is one piece of data recorded about an object. Things you <strong>type in</strong> are specific to this field.
+        Things marked <span class="ref-badge">reference data</span> are <strong>picked from a shared list</strong>
+        (managed under Reference data) so every field uses the same words.
+    </PageHelp>
+
+    @if (_model.Id != Guid.Empty)
+    {
+        <MudPaper Class="pa-3 mb-3" Elevation="0" Outlined="true" id="field-context">
+            <dl class="summary-list">
+                <dt>Belongs to object</dt><dd><MudLink Href="@($"/objects/{_model.ObjectId}")">@_model.ObjectName</MudLink></dd>
+                <dt>Data type <span class="ref-badge">reference data</span></dt>
+                <dd>@if (_model.DataTypeId is { } typeId) { <MudLink Href="@($"/catalogues/data-types")">@_model.DataTypeName</MudLink> } else { <span>@(_model.UnmappedTypeText ?? "none") (unmapped)</span> }</dd>
+                <dt>Classification <span class="ref-badge">reference data</span></dt>
+                <dd>@if (_model.ClassificationId is not null) { <MudLink Href="@($"/catalogues/classification-levels")">@_model.ClassificationName</MudLink> } else { <span>not set</span> }</dd>
+                <dt>Retention <span class="ref-badge">reference data</span></dt>
+                <dd>@if (_model.RetentionScheduleId is not null) { <MudLink Href="@($"/catalogues/retention-schedules")">@_model.RetentionScheduleName</MudLink> } else { <span>not set</span> }</dd>
+                <dt>Glossary term <span class="ref-badge">reference data</span></dt>
+                <dd>@if (_model.GlossaryTermId is not null) { <MudLink Href="@($"/catalogues/glossary")">@_model.GlossaryTermName</MudLink> } else { <span>none</span> }</dd>
+            </dl>
+        </MudPaper>
+    }
+
     @if (_model.Id != Guid.Empty)
     {
         <MudStack Row="true" Class="mb-3">
@@ -61,8 +84,8 @@ else if (_loaded)
     }
 
     <MudPaper Class="pa-4 mb-3" Elevation="0" Outlined="true">
-        <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-2">Identity</MudText>
-        <MudSelect T="Guid" @bind-Value="_model.ObjectId" @bind-Value:after="@(() => RefreshAsync())" Label="Object" Required="true" ReadOnly="@(ro || _model.Id != Guid.Empty)" Class="mb-2">
+        <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-2">Identity (specific to this field)</MudText>
+        <MudSelect T="Guid" @bind-Value="_model.ObjectId" @bind-Value:after="@(() => RefreshAsync())" Label="Object" HelperText="The object this field belongs to (your dictionary)." Required="true" ReadOnly="@(ro || _model.Id != Guid.Empty)" Class="mb-2">
             @foreach (var option in _lookups.Objects)
             {
                 <MudSelectItem T="Guid" Value="@option.Id">@option.Name</MudSelectItem>
@@ -73,7 +96,7 @@ else if (_loaded)
         <MudTextField @bind-Value="_model.FieldLabel" @bind-Value:after="@(() => RefreshAsync())" Label="Field label" Required="true" MaxLength="200" ReadOnly="@ro" Class="mb-2" />
         <IssueText Issues="_model.Issues" Field="FieldLabel" />
         <MudTextField @bind-Value="_model.CanonicalName" @bind-Value:after="@(() => RefreshAsync())" Label="Canonical name (semantic)" MaxLength="256" ReadOnly="@ro" Class="mb-2" />
-        <MudSelect T="Guid?" @bind-Value="_model.GlossaryTermId" @bind-Value:after="@(() => RefreshAsync())" Label="Glossary term" Clearable="true" ReadOnly="@ro" Class="mb-2">
+        <MudSelect T="Guid?" @bind-Value="_model.GlossaryTermId" @bind-Value:after="@(() => RefreshAsync())" Label="Glossary term" HelperText="Reference data: agreed business terms (Reference data > Glossary terms)." Clearable="true" ReadOnly="@ro" Class="mb-2">
             @foreach (var option in _lookups.GlossaryTerms)
             {
                 <MudSelectItem T="Guid?" Value="@option.Id">@option.Name</MudSelectItem>
@@ -85,8 +108,8 @@ else if (_loaded)
     </MudPaper>
 
     <MudPaper Class="pa-4 mb-3" Elevation="0" Outlined="true">
-        <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-2">Data type and size</MudText>
-        <MudSelect T="Guid?" @bind-Value="_model.DataTypeId" @bind-Value:after="@(() => RefreshAsync())" Label="Data type" Clearable="true" ReadOnly="@ro" Class="mb-2">
+        <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-2">Data type and size (type from reference data, the rest specific to this field)</MudText>
+        <MudSelect T="Guid?" @bind-Value="_model.DataTypeId" @bind-Value:after="@(() => RefreshAsync())" Label="Data type" HelperText="Reference data: the kinds of value a field can hold. Decides which size settings apply." Clearable="true" ReadOnly="@ro" Class="mb-2">
             @foreach (var option in _lookups.DataTypes)
             {
                 <MudSelectItem T="Guid?" Value="@option.Id">@(option.PlatformName is null ? option.Name : $"{option.Name} ({option.PlatformName})")</MudSelectItem>
@@ -166,8 +189,8 @@ else if (_loaded)
     </MudPaper>
 
     <MudPaper Class="pa-4 mb-3" Elevation="0" Outlined="true">
-        <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-2">Privacy and security</MudText>
-        <MudSelect T="Guid?" @bind-Value="_model.ClassificationId" @bind-Value:after="@(() => RefreshAsync())" Label="Classification" Clearable="true" ReadOnly="@ro" Class="mb-2">
+        <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-2">Privacy and security (classification and retention from reference data)</MudText>
+        <MudSelect T="Guid?" @bind-Value="_model.ClassificationId" @bind-Value:after="@(() => RefreshAsync())" Label="Classification" HelperText="Reference data: how sensitive this field is." Clearable="true" ReadOnly="@ro" Class="mb-2">
             @foreach (var option in _lookups.ClassificationLevels)
             {
                 <MudSelectItem T="Guid?" Value="@option.Id">@option.Name</MudSelectItem>
@@ -207,7 +230,7 @@ else if (_loaded)
             <MudTextField @bind-Value="_model.MaskingRule" @bind-Value:after="@(() => RefreshAsync())" Label="Masking or protection rule" MaxLength="200" ReadOnly="@ro" Class="mb-2" />
             <IssueText Issues="_model.Issues" Field="MaskingRule" />
         }
-        <MudSelect T="Guid?" @bind-Value="_model.RetentionScheduleId" @bind-Value:after="@(() => RefreshAsync())" Label="Retention schedule" Clearable="true" ReadOnly="@ro" Class="mb-2">
+        <MudSelect T="Guid?" @bind-Value="_model.RetentionScheduleId" @bind-Value:after="@(() => RefreshAsync())" Label="Retention schedule" HelperText="Reference data: how long the data is kept. Blank takes the object's schedule when the field is created." Clearable="true" ReadOnly="@ro" Class="mb-2">
             @foreach (var option in _lookups.RetentionSchedules)
             {
                 <MudSelectItem T="Guid?" Value="@option.Id">@option.Name</MudSelectItem>
@@ -235,6 +258,11 @@ else if (_loaded)
         }
         <MudButton Href="@(_model.ObjectId == Guid.Empty ? "/items" : $"/items?objectId={_model.ObjectId}")">Back to fields</MudButton>
     </MudStack>
+
+    @if (_model.Id != Guid.Empty)
+    {
+        <LineagePlaceholder What="field" />
+    }
 }
 
 @code {

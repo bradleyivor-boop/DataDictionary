@@ -881,6 +881,70 @@ namespace DataDictionary.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("DataDictionary.Domain.Dictionary.ObjectComposition", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ChildObjectId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<int?>("MaxOccurs")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MinOccurs")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTime>("ModifiedUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid>("ParentObjectId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("RoleName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChildObjectId");
+
+                    b.HasIndex("ParentObjectId", "RoleName")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("ObjectCompositions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ObjectCompositions_Different", "[ParentObjectId] <> [ChildObjectId]");
+
+                            t.HasCheckConstraint("CK_ObjectCompositions_Occurs", "[MinOccurs] >= 0 AND ([MaxOccurs] IS NULL OR [MaxOccurs] >= CASE WHEN [MinOccurs] > 1 THEN [MinOccurs] ELSE 1 END)");
+                        });
+                });
+
             modelBuilder.Entity("DataDictionary.Domain.Dictionary.ObjectOwnership", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1032,6 +1096,21 @@ namespace DataDictionary.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("RetentionScheduleId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("DataDictionary.Domain.Dictionary.ObjectComposition", b =>
+                {
+                    b.HasOne("DataDictionary.Domain.Dictionary.DictionaryObject", null)
+                        .WithMany()
+                        .HasForeignKey("ChildObjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DataDictionary.Domain.Dictionary.DictionaryObject", null)
+                        .WithMany()
+                        .HasForeignKey("ParentObjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("DataDictionary.Domain.Dictionary.ObjectOwnership", b =>

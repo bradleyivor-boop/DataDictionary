@@ -153,6 +153,15 @@ public sealed class ItemDetail
     public List<string> ApprovalBlockers { get; set; } = [];
 
     public ItemVisibility? Visibility { get; set; }
+
+    /// <summary>Names of the reference-data entries this field points at, for display and links.</summary>
+    public string? DataTypeName { get; set; }
+
+    public string? ClassificationName { get; set; }
+
+    public string? RetentionScheduleName { get; set; }
+
+    public string? GlossaryTermName { get; set; }
 }
 
 public sealed record DataTypeOption(Guid Id, string Name, string? PlatformName, string LogicalType, bool HasLength, bool HasPrecisionScale);
@@ -170,4 +179,14 @@ public sealed class ItemLookups
     public IReadOnlyList<LookupItem> GlossaryTerms { get; init; } = [];
 }
 
-public sealed record ItemQuery(Guid? ObjectId, PagedQuery Paging);
+/// <summary>Which fields to list: all, or those of one object, or those using one reference-data entry.</summary>
+public sealed record ItemQuery(Guid? ObjectId, PagedQuery Paging)
+{
+    public Guid? DataTypeId { get; init; }
+
+    public Guid? ClassificationId { get; init; }
+
+    public Guid? GlossaryTermId { get; init; }
+
+    public Guid? RetentionScheduleId { get; init; }
+}

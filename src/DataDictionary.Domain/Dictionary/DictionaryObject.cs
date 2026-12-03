@@ -78,6 +78,20 @@ public class DictionaryObject : Entity
         working.Apply(content);
     }
 
+    /// <summary>R-COMP-06: composition follows the parent's rules, so it is editable only while the object is Active and has a Draft working revision.</summary>
+    public void EnsureCanEditComposition()
+    {
+        if (LifecycleStatus != LifecycleStatus.Active)
+        {
+            throw new RuleViolationException("R-COMP-06", $"A {LifecycleStatus.ToString().ToLowerInvariant()} object's structure cannot be changed; reinstate it first.");
+        }
+
+        if (WorkingRevision is not { State: RevisionState.Draft })
+        {
+            throw new RuleViolationException("R-COMP-06", "The structure of an approved object changes through a new Draft revision.");
+        }
+    }
+
     public void SetLastReviewed(DateOnly reviewedOn, DateOnly today)
     {
         if (reviewedOn > today)
