@@ -10,6 +10,7 @@
     <Project Path="spikes/DataDictionary.Spikes.ScaleOut/DataDictionary.Spikes.ScaleOut.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/DataDictionary.Architecture.Tests/DataDictionary.Architecture.Tests.csproj" />
     <Project Path="tests/DataDictionary.Domain.Tests/DataDictionary.Domain.Tests.csproj" />
     <Project Path="tests/DataDictionary.Application.Tests/DataDictionary.Application.Tests.csproj" />
     <Project Path="tests/DataDictionary.Integration.Tests/DataDictionary.Integration.Tests.csproj" />

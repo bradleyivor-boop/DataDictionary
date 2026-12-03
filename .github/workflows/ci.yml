@@ -39,10 +39,10 @@ jobs:
           Write-Host $output
           if ($output -match 'has the following vulnerable packages') { throw 'Vulnerable packages found.' }
 
-      - name: Unit and component tests
+      - name: Architecture, unit and component tests
         shell: pwsh
         run: |
-          foreach ($project in 'Domain', 'Application', 'Component') {
+          foreach ($project in 'Architecture', 'Domain', 'Application', 'Component') {
             dotnet test "tests/DataDictionary.$project.Tests" --no-build --configuration Debug --logger "trx;LogFileName=$project.trx" --results-directory TestResults
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }

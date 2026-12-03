@@ -596,6 +596,7 @@ Design changes are made in this file with a dated line below, an ADR if architec
 | 2026-12-03 | Grid spike (AC-P0-11) passed: MudBlazor MudDataGrid kept, always with server-side data (ADR-0018). Real-schema volume check repeats in P1 (AC-P1-02) | owner (chat) |
 | 2026-12-03 | Scale-out and CSP spike (AC-P0-12) passed: sticky sessions, shared Data Protection keys, strict CSP (ADR-0019). Production key store still to be chosen with Security | owner (chat) |
 | 2026-12-03 | CI is GitHub Actions and IaC is Bicep (ADR-0020). Draft workflows and `infra/main.bicep` written, not yet run or validated; repository to move to an organisation later | owner (chat) |
+| 2026-12-03 | Added `tests/DataDictionary.Architecture.Tests` (a sixth test project, not in CLAUDE.md section 3): architecture rules need to reference every layer. AT-ARCH-01, 03, 04, 05 (partly), 06, 08, 09, 11, 13 implemented; NuGet lock files now committed and restored in locked mode on CI | owner (chat: "start the architecture tests") |
 | 2026-12-02 | v2: requirements review applied (F-01 to F-28, recommended decisions V1–V8): revisions model, data type catalogue, source physical identity, ownership and domains, classification/protection/special category split, retention schedules, glossary link, Entra roles and domain scoping, CSV safety rework, key/collation ADR, shift-left privacy and security, API rules, lineage model, review cycle, NFR and delivery additions | owner (chat: "make the changes based on the recommendation") |
 
 ## 9. Backlog (recorded, not in scope for go-live)

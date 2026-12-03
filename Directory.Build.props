@@ -7,6 +7,9 @@
     <AnalysisLevel>latest-recommended</AnalysisLevel>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <RootNamespace>$(MSBuildProjectName)</RootNamespace>
+    <!-- Reproducible restores (AT-ARCH-11): lock files are committed and CI restores in locked mode. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RestoreLockedMode Condition="'$(CI)' == 'true'">true</RestoreLockedMode>
   </PropertyGroup>
 
   <!-- Banned APIs (D-21, AT-ARCH-06): direct system-clock calls are compile errors. -->

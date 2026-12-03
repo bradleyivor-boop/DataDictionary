@@ -52,6 +52,7 @@ src/
   DataDictionary.Infrastructure/  EF Core, migrations, audit interceptor, identity glue, clock
   DataDictionary.Web/             Blazor UI + minimal API + composition root
 tests/
+  DataDictionary.Architecture.Tests/  layering, static state, secrets, banned APIs, key strategy (added 2026-12-03)
   DataDictionary.Domain.Tests/
   DataDictionary.Application.Tests/
   DataDictionary.Integration.Tests/   Testcontainers SQL Server
