@@ -12,6 +12,7 @@
     <Project Path="tests/DataDictionary.Domain.Tests/DataDictionary.Domain.Tests.csproj" />
     <Project Path="tests/DataDictionary.Application.Tests/DataDictionary.Application.Tests.csproj" />
     <Project Path="tests/DataDictionary.Integration.Tests/DataDictionary.Integration.Tests.csproj" />
+    <Project Path="tests/DataDictionary.Component.Tests/DataDictionary.Component.Tests.csproj" />
     <Project Path="tests/DataDictionary.E2E.Tests/DataDictionary.E2E.Tests.csproj" />
   </Folder>
 </Solution>
