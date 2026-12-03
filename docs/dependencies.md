@@ -11,5 +11,6 @@ Internal draft. Every package must be OSI-approved or cleared with the owner. Li
 | Microsoft.Data.SqlClient | Integration.Tests | MIT | LocalDB connectivity |
 | Microsoft.EntityFrameworkCore.SqlServer | Infrastructure | MIT | EF Core data access (SQL Server) |
 | Respawn | Integration.Tests | Apache-2.0 | Reset data between integration tests |
+| Microsoft.AspNetCore.Mvc.Testing | Integration.Tests | MIT | In-memory host for API and security tests |
 | Microsoft.Playwright.Xunit | E2E.Tests | Apache-2.0 | Browser end-to-end tests. Downloads Chromium, Firefox and WebKit builds at install time (browser licences to be recorded) |
 | System.Security.Cryptography.Pkcs (transitive, pinned to 10.0.13, the first patched 10.x release per the advisories) | Integration.Tests | MIT | Pinned to clear NU1902/NU1903 advisories from the version SqlClient 6.0.2 pulls in |

@@ -10,11 +10,13 @@
     <PackageReference Include="Shouldly" />
     <PackageReference Include="Microsoft.Data.SqlClient" />
     <PackageReference Include="Respawn" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\DataDictionary.Infrastructure\DataDictionary.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\DataDictionary.Web\DataDictionary.Web.csproj" />
   </ItemGroup>
 </Project>
