@@ -517,6 +517,13 @@ Scope:
 - Tooling question (.NET 10, Docker or agreed alternative) resolved; ADRs for Q1–Q7 and V1–V8.
 Exit: AC-P0-01..13. Demo: green pipeline, deploy to Test via IaC, threat model walkthrough, spike results.
 
+**Re-cut 2026-12-03 (owner: harden infrastructure and security at the end; get core functionality working first).** P0 exits on AC-P0-01, 02, 04, 05, 06 (smoke), 07, 08 (register), 10, 11, 12 and the draft CI. These move to **Hardening (before any real data and before go-live)** and must be completed and signed off then:
+- AC-P0-09: threat model (STRIDE), privacy screening, `docs/asvs.md`, agreed audit/import/soft-delete retention values, named Security and Privacy reviewers.
+- AC-P0-13: validate and deploy the Bicep, promotion Test to UAT with approval, migration bundle, rollback; first real CI run on the organisation repository; coverage gate, licence scan, mutation tests.
+- Shared Data Protection key store (ADR-0019), network isolation, backup/DR, alerts, availability and residency (ADR-0017), moving the repository to an organisation.
+- Smaller: verify dependency licences (AC-P0-08), Playwright trace/video and headed run (AC-P0-06), unused-reference check (AT-ARCH-05), pin actions to commit SHAs.
+Until hardening is done the application holds synthetic data only (ADR-0009).
+
 ### P1 — Catalogues and core dictionary
 
 Scope:
@@ -597,6 +604,7 @@ Design changes are made in this file with a dated line below, an ADR if architec
 | 2026-12-03 | Scale-out and CSP spike (AC-P0-12) passed: sticky sessions, shared Data Protection keys, strict CSP (ADR-0019). Production key store still to be chosen with Security | owner (chat) |
 | 2026-12-03 | CI is GitHub Actions and IaC is Bicep (ADR-0020). Draft workflows and `infra/main.bicep` written, not yet run or validated; repository to move to an organisation later | owner (chat) |
 | 2026-12-03 | Added `tests/DataDictionary.Architecture.Tests` (a sixth test project, not in CLAUDE.md section 3): architecture rules need to reference every layer. AT-ARCH-01, 03, 04, 05 (partly), 06, 08, 09, 11, 13 implemented; NuGet lock files now committed and restored in locked mode on CI | owner (chat: "start the architecture tests") |
+| 2026-12-03 | P0 re-cut: security, privacy and infrastructure hardening (AC-P0-09, AC-P0-13 and related items, listed in section 6) deferred to a hardening step before real data and go-live; P0 exits on the core foundations. Clean-clone check passed (AC-P0-02) | owner (chat: "we can harden the infrastructure and security at the end") |
 | 2026-12-02 | v2: requirements review applied (F-01 to F-28, recommended decisions V1–V8): revisions model, data type catalogue, source physical identity, ownership and domains, classification/protection/special category split, retention schedules, glossary link, Entra roles and domain scoping, CSV safety rework, key/collation ADR, shift-left privacy and security, API rules, lineage model, review cycle, NFR and delivery additions | owner (chat: "make the changes based on the recommendation") |
 
 ## 9. Backlog (recorded, not in scope for go-live)
