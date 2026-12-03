@@ -68,11 +68,28 @@ public sealed class ObjectStore(DataDictionaryDbContext db, DbGate gate) : IObje
     private async Task<PagedResult<ObjectSummary>> ListAsyncCore(PagedQuery query, ObjectFilter filter, bool includeUnapproved, bool includeDeleted, CancellationToken cancellationToken)
     {
         var objects = includeDeleted ? db.DictionaryObjects.IgnoreQueryFilters() : db.DictionaryObjects;
-        var rows = objects.AsNoTracking()
-            .Where(o => includeUnapproved || o.Revisions.Any(r => r.State == RevisionState.Approved))
-            .Where(o => filter.DomainId == null || o.DomainId == filter.DomainId)
-            .Where(o => filter.RetentionScheduleId == null || o.Revisions.Any(r => r.State != RevisionState.Superseded && r.RetentionScheduleId == filter.RetentionScheduleId))
-            .Where(o => filter.GoldenRecordPlatformId == null || o.Revisions.Any(r => r.State != RevisionState.Superseded && r.GoldenRecordPlatformId == filter.GoldenRecordPlatformId))
+        var source = objects.AsNoTracking();
+        if (!includeUnapproved)
+        {
+            source = source.Where(o => o.Revisions.Any(r => r.State == RevisionState.Approved));
+        }
+
+        if (filter.DomainId is { } domainFilter)
+        {
+            source = source.Where(o => o.DomainId == domainFilter);
+        }
+
+        if (filter.RetentionScheduleId is { } retentionFilter)
+        {
+            source = source.Where(o => o.Revisions.Any(r => r.State != RevisionState.Superseded && r.RetentionScheduleId == retentionFilter));
+        }
+
+        if (filter.GoldenRecordPlatformId is { } platformFilter)
+        {
+            source = source.Where(o => o.Revisions.Any(r => r.State != RevisionState.Superseded && r.GoldenRecordPlatformId == platformFilter));
+        }
+
+        var rows = source
             .Select(o => new Row
             {
                 Id = o.Id,

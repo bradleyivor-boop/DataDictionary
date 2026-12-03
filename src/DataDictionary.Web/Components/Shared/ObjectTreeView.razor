@@ -1,0 +1,98 @@
+@using DataDictionary.Application.Objects
+
+@* WAI-ARIA tree pattern: role=tree / treeitem / group, one tab stop, arrow keys to move and open or close, Enter or Space to select.
+   Keyboard handling is in wwwroot/tree.js (event delegation, so it works for every tree on the page and after every re-render). *@
+<ul role="tree" aria-label="Object tree" class="a11y-tree" data-tree>
+    @RenderNode(Root, 1, 1, 1, true)
+</ul>
+
+@code {
+    private readonly HashSet<string> _collapsed = [];
+    private string? _selectedKey;
+
+    [Parameter, EditorRequired]
+    public ObjectTreeNode Root { get; set; } = new();
+
+    /// <summary>The field to show as selected, when the page selects one (for example after saving it).</summary>
+    [Parameter]
+    public Guid? SelectedItemId { get; set; }
+
+    [Parameter]
+    public EventCallback<TreeSelection> OnSelect { get; set; }
+
+    public sealed record TreeSelection(string Kind, Guid Id, Guid ObjectId, string Text);
+
+    private static string ObjectKey(ObjectTreeNode node) => $"o:{node.Path}|{node.ObjectId}";
+
+    private RenderFragment RenderNode(ObjectTreeNode node, int level, int size, int position, bool isRoot) => __builder =>
+    {
+        var key = ObjectKey(node);
+        var hasChildren = node.Fields.Count > 0 || node.Children.Count > 0;
+        var open = hasChildren && !_collapsed.Contains(key);
+        var selected = _selectedKey == key;
+        var label = node.Role is null ? node.ObjectName : $"{node.Role}: {node.ObjectName}{(node.IsRetired ? " (retired)" : "")}";
+        <li role="none">
+            <div role="treeitem" aria-level="@level" aria-setsize="@size" aria-posinset="@position"
+                 aria-selected="@(selected ? "true" : "false")" aria-expanded="@(hasChildren ? (open ? "true" : "false") : null)"
+                 tabindex="@(isRoot ? 0 : -1)" class="a11y-tree-item @(selected ? "selected" : "")"
+                 @onclick="() => SelectObject(node)">
+                @if (hasChildren)
+                {
+                    <button type="button" tabindex="-1" aria-hidden="true" class="a11y-tree-toggle" data-tree-toggle
+                            @onclick="() => Toggle(key)" @onclick:stopPropagation="true">@(open ? "▾" : "▸")</button>
+                }
+                else
+                {
+                    <span class="a11y-tree-toggle"></span>
+                }
+                <strong>@label</strong>
+            </div>
+            @if (open)
+            {
+                var total = node.Fields.Count + node.Children.Count;
+                <ul role="group">
+                    @for (var i = 0; i < node.Fields.Count; i++)
+                    {
+                        var field = node.Fields[i];
+                        var fieldKey = $"f:{field.ItemId}";
+                        var fieldSelected = _selectedKey == fieldKey || (SelectedItemId == field.ItemId && _selectedKey is null);
+                        var flag = field.IsSpecialCategory ? " [special category]" : field.ContainsPii ? " [PII]" : "";
+                        <li role="none">
+                            <div role="treeitem" aria-level="@(level + 1)" aria-setsize="@total" aria-posinset="@(i + 1)"
+                                 aria-selected="@(fieldSelected ? "true" : "false")" tabindex="-1" class="a11y-tree-item @(fieldSelected ? "selected" : "")"
+                                 @onclick="() => SelectField(node, field)">
+                                <span class="a11y-tree-toggle"></span>
+                                <span>@field.FieldName@flag</span>
+                            </div>
+                        </li>
+                    }
+
+                    @for (var i = 0; i < node.Children.Count; i++)
+                    {
+                        @RenderNode(node.Children[i], level + 1, total, node.Fields.Count + i + 1, false)
+                    }
+                </ul>
+            }
+        </li>
+    };
+
+    private void Toggle(string key)
+    {
+        if (!_collapsed.Remove(key))
+        {
+            _collapsed.Add(key);
+        }
+    }
+
+    private Task SelectObject(ObjectTreeNode node) =>
+        SelectAsync(ObjectKey(node), new TreeSelection("object", node.ObjectId, node.ObjectId, node.ObjectName));
+
+    private Task SelectField(ObjectTreeNode node, TreeField field) =>
+        SelectAsync($"f:{field.ItemId}", new TreeSelection("field", field.ItemId, node.ObjectId, field.FieldName));
+
+    private async Task SelectAsync(string key, TreeSelection selection)
+    {
+        _selectedKey = key;
+        await OnSelect.InvokeAsync(selection);
+    }
+}

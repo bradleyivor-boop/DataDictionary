@@ -34,3 +34,5 @@ Status: Accepted (owner, chat, 2026-12-03), on the evidence of the P0 scale-out 
 
 ## Cleanup
 The `X-Instance-Id` header (configured by `Instance:Id`), `spikes/DataDictionary.Spikes.ScaleOut`, `tests/run-scaleout.ps1` and `ScaleOutTests` are spike tooling. Keep the security headers and the Data Protection key setting.
+
+**Note (2026-12-03):** the spike code for this decision (sample grid page, synthetic data source, scale-out proxy and tests) was removed at P1 once the decision was accepted. The findings above remain the record; the grid is now exercised on real data by `PerformanceTests` and the browser tests.

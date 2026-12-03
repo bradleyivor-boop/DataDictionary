@@ -7,7 +7,7 @@ namespace DataDictionary.E2E.Tests;
 /// <summary>E2E-02 (catalogues): the seeded catalogues are visible, Admin can create entries, rule errors show beside the form.</summary>
 public class CatalogueTests : PageTest
 {
-    private static readonly string BaseUrl = GridPage.BaseUrl;
+    private static readonly string BaseUrl = Site.BaseUrl;
 
     private async Task OpenAsync(string user, string slug)
     {

@@ -59,84 +59,115 @@ public sealed class ItemStore(DataDictionaryDbContext db, IClock clock, DbGate g
         public RevisionState State { get; init; }
     }
 
-    private sealed class Row
-    {
-        public Guid Id { get; init; }
-
-        public Guid ObjectId { get; init; }
-
-        public string? ObjectName { get; init; }
-
-        public string FieldName { get; init; } = "";
-
-        public LifecycleStatus LifecycleStatus { get; init; }
-
-        public bool IsDeleted { get; init; }
-
-        public Rev? Revision { get; init; }
-
-        public string? DataTypeName { get; init; }
-
-        public string? ClassificationName { get; init; }
-    }
-
     private async Task<PagedResult<ItemSummary>> ListAsyncCore(ItemQuery query, bool includeUnapproved, bool includeDeleted, CancellationToken cancellationToken)
     {
         var items = includeDeleted ? db.DictionaryItems.IgnoreQueryFilters() : db.DictionaryItems;
-        var source = items.AsNoTracking()
-            .Where(i => includeUnapproved || i.Revisions.Any(r => r.State == RevisionState.Approved))
-            .Where(i => query.ObjectId == null || i.ObjectId == query.ObjectId)
-            .Where(i => query.DataTypeId == null || i.Revisions.Any(r => r.State != RevisionState.Superseded && r.DataTypeId == query.DataTypeId))
-            .Where(i => query.ClassificationId == null || i.Revisions.Any(r => r.State != RevisionState.Superseded && r.ClassificationId == query.ClassificationId))
-            .Where(i => query.GlossaryTermId == null || i.Revisions.Any(r => r.State != RevisionState.Superseded && r.GlossaryTermId == query.GlossaryTermId))
-            .Where(i => query.RetentionScheduleId == null || i.Revisions.Any(r => r.State != RevisionState.Superseded && r.RetentionScheduleId == query.RetentionScheduleId));
+        var source = items.AsNoTracking();
+
+        // Optional filters are applied only when present. Writing them as "@p IS NULL OR column = @p" made SQL Server
+        // evaluate every branch for every row (measured in the P1 performance check).
+        if (!includeUnapproved)
+        {
+            source = source.Where(i => i.Revisions.Any(r => r.State == RevisionState.Approved));
+        }
+
+        if (query.ObjectId is { } objectFilter)
+        {
+            source = source.Where(i => i.ObjectId == objectFilter);
+        }
+
+        if (query.DataTypeId is { } typeFilter)
+        {
+            source = source.Where(i => i.Revisions.Any(r => r.State != RevisionState.Superseded && r.DataTypeId == typeFilter));
+        }
+
+        if (query.ClassificationId is { } classificationFilter)
+        {
+            source = source.Where(i => i.Revisions.Any(r => r.State != RevisionState.Superseded && r.ClassificationId == classificationFilter));
+        }
+
+        if (query.GlossaryTermId is { } glossaryFilter)
+        {
+            source = source.Where(i => i.Revisions.Any(r => r.State != RevisionState.Superseded && r.GlossaryTermId == glossaryFilter));
+        }
+
+        if (query.RetentionScheduleId is { } retentionFilter)
+        {
+            source = source.Where(i => i.Revisions.Any(r => r.State != RevisionState.Superseded && r.RetentionScheduleId == retentionFilter));
+        }
 
         var search = query.Paging.Search?.Trim();
         if (!string.IsNullOrEmpty(search))
         {
-            source = source.Where(i => i.FieldName.Contains(search) || i.Revisions.Any(r => r.FieldLabel != null && r.FieldLabel.Contains(search)));
+            // Two cheap scans combined, rather than one OR across both tables, which SQL Server planned as a scan with a lookup per row.
+            var byName = source.Where(i => i.FieldName.Contains(search));
+            var byLabel = source.Where(i => i.Revisions.Any(r => r.FieldLabel != null && r.FieldLabel.Contains(search)));
+            source = byName.Union(byLabel);
         }
 
-        var rows = source.Select(i => new Row
+        // The revision a viewer sees: Draft/Proposed (or Approved) for stewards, Approved only for readers.
+        System.Linq.Expressions.Expression<Func<DictionaryItemRevision, bool>> shown = includeUnapproved
+            ? r => r.State != RevisionState.Superseded
+            : r => r.State == RevisionState.Approved;
+
+        // Stage 1 finds only the ids of the page: filter, sort and page on the cheapest possible query.
+        // Stage 2 then loads full details for those few ids. (Projecting every column for every field and
+        // sorting afterwards took over a second at 100,000 fields.)
+        var total = await source.CountAsync(cancellationToken);
+        var column = query.Paging.SortBy?.Trim().ToLowerInvariant();
+        var desc = query.Paging.Descending;
+
+        IOrderedQueryable<DictionaryItem> Order<TKey>(System.Linq.Expressions.Expression<Func<DictionaryItem, TKey>> key) =>
+            desc ? source.OrderByDescending(key) : source.OrderBy(key);
+
+        var ordered = column switch
         {
-            Id = i.Id,
-            ObjectId = i.ObjectId,
-            ObjectName = db.DictionaryObjects.Where(o => o.Id == i.ObjectId).Select(o => o.Name).FirstOrDefault(),
-            FieldName = i.FieldName,
-            LifecycleStatus = i.LifecycleStatus,
-            IsDeleted = i.IsDeleted,
-            Revision = i.Revisions.Where(r => r.State != RevisionState.Superseded && (includeUnapproved || r.State == RevisionState.Approved))
+            "objectname" => Order(i => db.DictionaryObjects.Where(o => o.Id == i.ObjectId).Select(o => o.Name).FirstOrDefault()),
+            "fieldlabel" => Order(i => i.Revisions.AsQueryable().Where(shown).OrderBy(r => r.State == RevisionState.Approved ? 1 : 0).Select(r => r.FieldLabel).FirstOrDefault()),
+            "requirement" => Order(i => i.Revisions.AsQueryable().Where(shown).OrderBy(r => r.State == RevisionState.Approved ? 1 : 0).Select(r => (Requirement?)r.Requirement).FirstOrDefault()),
+            "containspii" => Order(i => i.Revisions.AsQueryable().Where(shown).OrderBy(r => r.State == RevisionState.Approved ? 1 : 0).Select(r => (bool?)r.ContainsPii).FirstOrDefault()),
+            "iscriticaldataelement" => Order(i => i.Revisions.AsQueryable().Where(shown).OrderBy(r => r.State == RevisionState.Approved ? 1 : 0).Select(r => (bool?)r.IsCriticalDataElement).FirstOrDefault()),
+            "revisionstate" => Order(i => i.Revisions.AsQueryable().Where(shown).OrderBy(r => r.State == RevisionState.Approved ? 1 : 0).Select(r => (RevisionState?)r.State).FirstOrDefault()),
+            "lifecyclestatus" => Order(i => i.LifecycleStatus),
+            _ => column == "fieldname" ? Order(i => i.FieldName) : source.OrderBy(i => i.FieldName),
+        };
+
+        var pageIds = await ordered.ThenBy(i => i.Id).Skip(query.Paging.SafeSkip).Take(query.Paging.SafeTake).Select(i => i.Id).ToListAsync(cancellationToken);
+
+        var loaded = await items.AsNoTracking().Include(i => i.Revisions).Where(i => pageIds.Contains(i.Id)).ToDictionaryAsync(i => i.Id, cancellationToken);
+        var page = pageIds.Select(id => loaded[id]).ToList();
+
+        Rev? Pick(DictionaryItem item)
+        {
+            var revision = item.Revisions
+                .Where(r => includeUnapproved ? r.State != RevisionState.Superseded : r.State == RevisionState.Approved)
                 .OrderBy(r => r.State == RevisionState.Approved ? 1 : 0)
-                .Select(r => new Rev
-                {
-                    FieldLabel = r.FieldLabel, DataTypeId = r.DataTypeId, ClassificationId = r.ClassificationId, Requirement = r.Requirement,
-                    ContainsPii = r.ContainsPii, SpecialCategory = r.SpecialCategory, IsCriticalDataElement = r.IsCriticalDataElement, State = r.State,
-                }).FirstOrDefault(),
-            DataTypeName = null,
-            ClassificationName = null,
-        });
+                .FirstOrDefault();
+            return revision is null ? null : new Rev
+            {
+                FieldLabel = revision.FieldLabel, DataTypeId = revision.DataTypeId, ClassificationId = revision.ClassificationId, Requirement = revision.Requirement,
+                ContainsPii = revision.ContainsPii, SpecialCategory = revision.SpecialCategory, IsCriticalDataElement = revision.IsCriticalDataElement, State = revision.State,
+            };
+        }
 
-        var total = await rows.CountAsync(cancellationToken);
-        var key = SortKey(query.Paging.SortBy);
-        var descending = query.Paging.Descending && (key is not null || query.Paging.SortBy?.Trim().ToLowerInvariant() == "fieldname");
-        key ??= r => r.FieldName;
-        var ordered = descending ? rows.OrderByDescending(key) : rows.OrderBy(key);
-        var page = await ordered.ThenBy(r => r.Id).Skip(query.Paging.SafeSkip).Take(query.Paging.SafeTake).ToListAsync(cancellationToken);
-
-        var typeIds = page.Select(r => r.Revision?.DataTypeId).Where(id => id is not null).Distinct().ToList();
-        var classIds = page.Select(r => r.Revision?.ClassificationId).Where(id => id is not null).Distinct().ToList();
+        var typeIds = page.SelectMany(i => i.Revisions.Select(r => r.DataTypeId)).Where(id => id is not null).Distinct().ToList();
+        var classIds = page.SelectMany(i => i.Revisions.Select(r => r.ClassificationId)).Where(id => id is not null).Distinct().ToList();
+        var objectIds = page.Select(i => i.ObjectId).Distinct().ToList();
         var typeNames = await db.DataTypes.AsNoTracking().IgnoreQueryFilters().Where(t => typeIds.Contains(t.Id)).ToDictionaryAsync(t => t.Id, t => t.Name, cancellationToken);
-        var objectIds = page.Where(r => r.ObjectName is null).Select(r => r.ObjectId).Distinct().ToList();
-        var deletedObjectNames = await db.DictionaryObjects.AsNoTracking().IgnoreQueryFilters().Where(o => objectIds.Contains(o.Id)).ToDictionaryAsync(o => o.Id, o => o.Name, cancellationToken);
         var classNames = await db.ClassificationLevels.AsNoTracking().IgnoreQueryFilters().Where(c => classIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.Name, cancellationToken);
+        var objectNames = await db.DictionaryObjects.AsNoTracking().IgnoreQueryFilters().Where(o => objectIds.Contains(o.Id)).ToDictionaryAsync(o => o.Id, o => o.Name, cancellationToken);
 
-        return new PagedResult<ItemSummary>(page.Select(r => new ItemSummary(
-            r.Id, r.ObjectId, r.ObjectName ?? (deletedObjectNames.TryGetValue(r.ObjectId, out var on) ? on : ""), r.FieldName, r.Revision?.FieldLabel,
-            r.Revision?.DataTypeId is { } t && typeNames.TryGetValue(t, out var tn) ? tn : null,
-            r.Revision?.ClassificationId is { } c && classNames.TryGetValue(c, out var cn) ? cn : null,
-            r.Revision?.Requirement.ToString() ?? "", r.Revision?.ContainsPii ?? false,
-            r.Revision is { SpecialCategory: not SpecialCategory.None }, r.Revision?.IsCriticalDataElement ?? false,
-            r.Revision?.State.ToString() ?? "", r.LifecycleStatus.ToString(), r.IsDeleted)).ToList(), total);
+        return new PagedResult<ItemSummary>(page.Select(item =>
+        {
+            var revision = Pick(item);
+            return new ItemSummary(
+                item.Id, item.ObjectId, objectNames.GetValueOrDefault(item.ObjectId, ""), item.FieldName, revision?.FieldLabel,
+                revision?.DataTypeId is { } t && typeNames.TryGetValue(t, out var tn) ? tn : null,
+                revision?.ClassificationId is { } c && classNames.TryGetValue(c, out var cn) ? cn : null,
+                revision?.Requirement.ToString() ?? "", revision?.ContainsPii ?? false,
+                revision is { SpecialCategory: not SpecialCategory.None }, revision?.IsCriticalDataElement ?? false,
+                revision?.State.ToString() ?? "", item.LifecycleStatus.ToString(), item.IsDeleted);
+        }).ToList(), total);
     }
 
     private async Task<ItemDetail?> GetAsyncCore(Guid id, bool includeUnapproved, CancellationToken cancellationToken)
@@ -395,17 +426,5 @@ public sealed class ItemStore(DataDictionaryDbContext db, IClock clock, DbGate g
         Id = d.Id, ObjectId = d.ObjectId, ObjectName = d.ObjectName, FieldName = d.FieldName, LastReviewedOn = d.LastReviewedOn,
         LifecycleStatus = d.LifecycleStatus, RevisionState = d.RevisionState, RevisionNumber = d.RevisionNumber,
         IsEditable = d.IsEditable, CanDelete = d.CanDelete, RowVersion = d.RowVersion,
-    };
-
-    private static Expression<Func<Row, object?>>? SortKey(string? by) => by?.Trim().ToLowerInvariant() switch
-    {
-        "objectname" => r => r.ObjectName,
-        "fieldlabel" => r => r.Revision!.FieldLabel,
-        "requirement" => r => r.Revision!.Requirement,
-        "containspii" => r => r.Revision!.ContainsPii,
-        "iscriticaldataelement" => r => r.Revision!.IsCriticalDataElement,
-        "revisionstate" => r => r.Revision!.State,
-        "lifecyclestatus" => r => r.LifecycleStatus,
-        _ => null,
     };
 }

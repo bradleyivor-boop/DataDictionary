@@ -26,7 +26,14 @@ Browser tests (first time on a machine, install the browser once):
 ```
 pwsh tests/DataDictionary.E2E.Tests/bin/Debug/net10.0/playwright.ps1 install chromium
 pwsh tests/run-e2e.ps1           # starts the app, runs the tests, stops the app
-pwsh tests/run-scaleout.ps1      # two instances behind a proxy (scale-out spike)
 ```
+
+Performance, coverage and accessibility checks:
+```
+dotnet test tests/DataDictionary.Integration.Tests --filter "Category=Performance"   # 100,000 fields; writes artifacts/perf-p1.md
+pwsh tests/coverage.ps1                                                              # merged coverage and the gates; writes artifacts/coverage-p1.md
+pwsh tests/run-e2e.ps1                                                               # includes the accessibility scan; writes artifacts/axe-p1.md
+```
+Results at P1 sign-off are kept in `docs/evidence/p1/`; the manual accessibility checklist is `docs/accessibility-p1.md`.
 
 Local sign-in: in Development the app offers synthetic dev users at `/dev-login` (no passwords). This exists only in Debug builds.

@@ -7,7 +7,7 @@ namespace DataDictionary.E2E.Tests;
 /// <summary>E2E-02 and CT-ITEM-01..05 against the real app: the item form shows and hides fields by the rules, with feedback beside each field.</summary>
 public class ItemTests : PageTest
 {
-    private static readonly string BaseUrl = GridPage.BaseUrl;
+    private static readonly string BaseUrl = Site.BaseUrl;
     private static readonly Regex ObjectUrl = new("/objects/(?<id>[0-9a-f-]{36})$");
     private static readonly Regex ItemUrl = new("/items/[0-9a-f-]{36}$");
 

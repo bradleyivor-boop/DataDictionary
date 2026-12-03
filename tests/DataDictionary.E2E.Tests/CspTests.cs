@@ -8,7 +8,7 @@ namespace DataDictionary.E2E.Tests;
 public class CspTests : PageTest
 {
     [Fact]
-    public async Task IT_SEC_08_Grid_works_under_the_CSP_with_no_violations()
+    public async Task IT_SEC_08_Pages_and_grid_work_under_the_CSP_with_no_violations()
     {
         var problems = new List<string>();
         Page.Console += (_, message) =>
@@ -20,15 +20,19 @@ public class CspTests : PageTest
         };
         Page.PageError += (_, error) => problems.Add($"page error: {error}");
 
-        var response = await GridPage.OpenAsync(Page);
+        await Page.GotoAsync($"{Site.BaseUrl}/dev-login/steward");
+        var response = await Page.GotoAsync($"{Site.BaseUrl}/items", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        response.ShouldNotBeNull();
         response.Headers["content-security-policy"].ShouldContain("script-src 'self';");
+        await Interactive.WaitAsync(Page);
+        await Page.Locator("#grid-status").WaitForAsync();
 
         await Page.Locator("span.column-header", new() { HasText = "Field" }).First.ClickAsync();
-        await GridPage.WaitForSequenceAsync(Page, seq => seq >= 2);
-        await Page.GetByLabel("Search object, field or label").FillAsync("Customer1");
-        await GridPage.WaitForSequenceAsync(Page, seq => seq >= 3);
+        await Page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        await Page.GetByLabel("Search name or label").FillAsync("a");
+        await Page.WaitForTimeoutAsync(800);
         await Page.GetByRole(AriaRole.Button, new() { Name = "Next page" }).ClickAsync();
-        await GridPage.WaitForSequenceAsync(Page, seq => seq >= 4);
+        await Page.WaitForTimeoutAsync(500);
 
         problems.ShouldBeEmpty(string.Join("\n", problems));
     }

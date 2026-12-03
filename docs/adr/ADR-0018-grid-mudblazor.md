@@ -27,3 +27,5 @@ Keep MudBlazor and `MudDataGrid` for lists, always with `ServerData` (never load
 
 ## Cleanup
 `SyntheticItemSource`, `GridSpike.razor` and `GridSpikeTests` are spike code. Remove them (or turn them into the first real list) once this ADR is accepted.
+
+**Note (2026-12-03):** the spike code for this decision (sample grid page, synthetic data source, scale-out proxy and tests) was removed at P1 once the decision was accepted. The findings above remain the record; the grid is now exercised on real data by `PerformanceTests` and the browser tests.

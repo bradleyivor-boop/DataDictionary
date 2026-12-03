@@ -185,6 +185,7 @@ else
         var parameters = new DialogParameters<CatalogueEntryDialog>
         {
             { x => x.Kind, _kind },
+            { x => x.Title, $"{verb} {CatalogueKinds.Title(_kind).ToLowerInvariant()} entry" },
             { x => x.Entry, entry },
             { x => x.Parents, parents },
         };

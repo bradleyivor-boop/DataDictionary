@@ -86,6 +86,14 @@ internal sealed class DictionaryItemRevisionConfiguration : IEntityTypeConfigura
             .HasFilter("[IsDeleted] = 0 AND [State] IN ('Draft', 'Proposed')");
         b.HasIndex([nameof(DictionaryItemRevision.ItemId)], "UX_DictionaryItemRevisions_Current").IsUnique()
             .HasFilter("[IsDeleted] = 0 AND [State] = 'Approved'");
+        // Covering index for the field list: the list reads these columns for every field it shows or sorts, so reading them from the
+        // index avoids a lookup per row (found by the 100,000-field performance check).
+        b.HasIndex([nameof(DictionaryItemRevision.ItemId)], "IX_DictionaryItemRevisions_List")
+            .IncludeProperties(nameof(DictionaryItemRevision.State), nameof(DictionaryItemRevision.FieldLabel), nameof(DictionaryItemRevision.DataTypeId),
+                nameof(DictionaryItemRevision.ClassificationId), nameof(DictionaryItemRevision.GlossaryTermId), nameof(DictionaryItemRevision.RetentionScheduleId),
+                nameof(DictionaryItemRevision.Requirement), nameof(DictionaryItemRevision.ContainsPii), nameof(DictionaryItemRevision.SpecialCategory),
+                nameof(DictionaryItemRevision.IsCriticalDataElement), nameof(DictionaryItemRevision.RevisionNumber))
+            .HasFilter("[IsDeleted] = 0");
         b.HasIndex(nameof(DictionaryItemRevision.DataTypeId));
         b.HasIndex(nameof(DictionaryItemRevision.ClassificationId));
     }

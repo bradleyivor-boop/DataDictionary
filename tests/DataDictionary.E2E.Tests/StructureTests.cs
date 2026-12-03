@@ -7,7 +7,7 @@ namespace DataDictionary.E2E.Tests;
 /// <summary>E2E: how things fit together is visible: home page, object structure, canonical list, used-by links, reference-data labels.</summary>
 public class StructureTests : PageTest
 {
-    private static readonly string BaseUrl = GridPage.BaseUrl;
+    private static readonly string BaseUrl = Site.BaseUrl;
     private static readonly Regex ObjectUrl = new("/objects/(?<id>[0-9a-f-]{36})$");
 
     private ILocator Control(string label) =>

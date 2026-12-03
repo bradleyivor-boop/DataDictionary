@@ -10,6 +10,8 @@
 <MudDialogProvider />
 <MudSnackbarProvider />
 
+<a href="#main-content" class="skip-link">Skip to main content</a>
+
 <MudLayout>
     <MudAppBar Elevation="1" Dense="true">
         <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start"
@@ -23,8 +25,8 @@
     </MudAppBar>
 
     <MudDrawer @bind-Open="_drawerOpen" Variant="DrawerVariant.Responsive" ClipMode="DrawerClipMode.Always" Elevation="1">
-        <nav aria-label="Main navigation">
-            <MudNavMenu>
+        <div>
+            <MudNavMenu aria-label="Main navigation">
                 <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Home">Home</MudNavLink>
                 @if (Objects.CanRead)
                 {
@@ -43,13 +45,15 @@
                     </MudNavGroup>
                 }
             </MudNavMenu>
-        </nav>
+        </div>
     </MudDrawer>
 
     <MudMainContent>
-        <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="my-2">
-            @Body
-        </MudContainer>
+        <main id="main-content" tabindex="-1">
+            <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="my-2">
+                @Body
+            </MudContainer>
+        </main>
     </MudMainContent>
 </MudLayout>
 
@@ -72,6 +76,15 @@
             Caption = new CaptionTypography { FontSize = "0.7rem" },
         },
         LayoutProperties = new LayoutProperties { DefaultBorderRadius = "4px", DrawerWidthLeft = "220px" },
+
+        // Darker status colours: the defaults fail the 4.5:1 text contrast of WCAG 2.2 AA on light backgrounds (axe, NF-A11Y-01).
+        PaletteLight = new PaletteLight
+        {
+            Success = "#1b6e2d",
+            Warning = "#8a4b00",
+            Error = "#b3261e",
+            Info = "#0b5cad",
+        },
     };
 
     private void ToggleDrawer() => _drawerOpen = !_drawerOpen;

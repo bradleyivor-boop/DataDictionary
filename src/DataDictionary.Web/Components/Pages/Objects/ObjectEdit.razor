@@ -407,11 +407,7 @@ else if (_loaded)
                 <div class="tree-pane">
                     <div class="tree-pane-title">Object tree</div>
                     <div class="tree-pane-body" id="object-tree">
-                        <MudTreeView T="TreeRef" Items="_treeItems" SelectedValue="_selected" SelectedValueChanged="OnTreeSelectedAsync" Dense="true">
-                            <ItemTemplate Context="item">
-                                <MudTreeViewItem Value="@item.Value" Items="@item.Children" Icon="@item.Icon" Text="@item.Text" Expanded="@item.Expanded" />
-                            </ItemTemplate>
-                        </MudTreeView>
+                        <ObjectTreeView Root="_tree" SelectedItemId="_selectedItemId" OnSelect="OnTreeSelectedAsync" />
                     </div>
                 </div>
             </MudItem>
@@ -466,7 +462,8 @@ else if (_loaded)
     private ObjectRelations _relations = new();
     private IReadOnlyList<CanonicalField> _canonical = [];
     private IReadOnlyList<ItemSummary> _fields = [];
-    private List<TreeItemData<TreeRef>> _treeItems = [];
+    private ObjectTreeNode _tree = new();
+    private Guid? _selectedItemId;
     private TreeRef? _selected;
     private Guid? _addingFieldFor;
     private CompositionEntry _link = new();
@@ -532,49 +529,21 @@ else if (_loaded)
 
     private async Task LoadTreeAsync()
     {
-        var root = await Composition.TreeAsync(_model.Id);
-        _treeItems = [BuildTreeItem(root)];
+        _tree = await Composition.TreeAsync(_model.Id);
     }
 
-    private static TreeItemData<TreeRef> BuildTreeItem(ObjectTreeNode node)
+    private void OnTreeSelectedAsync(ObjectTreeView.TreeSelection value)
     {
-        var children = new List<TreeItemData<TreeRef>>();
-        foreach (var field in node.Fields)
-        {
-            var flag = field.IsSpecialCategory ? " [special category]" : field.ContainsPii ? " [PII]" : "";
-            children.Add(new TreeItemData<TreeRef>
-            {
-                Value = new TreeRef("field", field.ItemId, node.ObjectId, field.FieldName),
-                Text = $"{field.FieldName}{flag}",
-                Icon = Icons.Material.Outlined.ViewList,
-                Expandable = false,
-            });
-        }
-
-        children.AddRange(node.Children.Select(BuildTreeItem));
-        var label = node.Role is null ? node.ObjectName : $"{node.Role}: {node.ObjectName}{(node.IsRetired ? " (retired)" : "")}";
-        return new TreeItemData<TreeRef>
-        {
-            Value = new TreeRef("object", node.ObjectId, node.ObjectId, node.ObjectName),
-            Text = label,
-            Icon = Icons.Material.Filled.Category,
-            Expanded = true,
-            Expandable = children.Count > 0,
-            Children = children,
-        };
-    }
-
-    private Task OnTreeSelectedAsync(TreeRef? value)
-    {
-        _selected = value;
+        _selected = new TreeRef(value.Kind, value.Id, value.ObjectId, value.Text);
+        _selectedItemId = value.Kind == "field" ? value.Id : null;
         _addingFieldFor = null;
-        return Task.CompletedTask;
     }
 
     private async Task OnTreeFieldSavedAsync(ItemForm.ItemSaved saved)
     {
         _addingFieldFor = null;
         _selected = new TreeRef("field", saved.Detail.Id, saved.Detail.ObjectId, saved.Detail.FieldName);
+        _selectedItemId = saved.Detail.Id;
         _model = await Service.GetAsync(_model.Id);
         await LoadStructureAsync();
     }

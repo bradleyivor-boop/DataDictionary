@@ -8,13 +8,28 @@
 /* Shaded form sections: a tinted title band over a lighter body, compact spacing. */
 .form-section { border: 1px solid var(--mud-palette-lines-default); border-radius: 6px; margin-bottom: 0.6rem; overflow: hidden; background: var(--mud-palette-surface); }
 .form-section-title { display: flex; align-items: baseline; gap: 0.75rem; padding: 0.3rem 0.75rem; background: var(--mud-palette-background-gray); border-bottom: 1px solid var(--mud-palette-lines-default); }
-.form-section-title h2 { margin: 0; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; color: var(--mud-palette-text-secondary); }
-.form-section-hint { font-size: 0.7rem; color: var(--mud-palette-text-secondary); }
+.form-section-title h2 { margin: 0; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; color: var(--mud-palette-text-primary); }
+.form-section-hint { font-size: 0.7rem; color: var(--mud-palette-text-primary); font-style: italic; }
 .form-section-body { padding: 0.6rem 0.75rem 0.4rem 0.75rem; }
 .form-section-body .mud-input-control { margin-top: 0; }
 .form-section-body .mud-checkbox { margin: 0; }
 .field-issues { min-height: 0; }
 .tree-pane { border: 1px solid var(--mud-palette-lines-default); border-radius: 6px; background: var(--mud-palette-surface); }
-.tree-pane-title { padding: 0.3rem 0.75rem; background: var(--mud-palette-background-gray); border-bottom: 1px solid var(--mud-palette-lines-default); font-weight: 700; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.02em; color: var(--mud-palette-text-secondary); }
+.tree-pane-title { padding: 0.3rem 0.75rem; background: var(--mud-palette-background-gray); border-bottom: 1px solid var(--mud-palette-lines-default); font-weight: 700; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.02em; color: var(--mud-palette-text-primary); }
 .tree-pane-body { padding: 0.5rem; max-height: 70vh; overflow: auto; }
 .page-help { padding-top: 0 !important; padding-bottom: 0 !important; }
+
+/* Accessibility: links inside text must not rely on colour alone; a keyboard user can jump past the menu. */
+main a.mud-link, main .page-help a { text-decoration: underline !important; }
+.skip-link { position: absolute; left: -999px; top: 0; z-index: 2000; padding: 0.5rem 1rem; background: var(--mud-palette-surface); color: var(--mud-palette-text-primary); }
+.skip-link:focus { left: 0.5rem; top: 0.5rem; outline: 2px solid var(--mud-palette-primary); }
+main:focus { outline: none; }
+
+/* Accessible tree */
+.a11y-tree, .a11y-tree ul { list-style: none; margin: 0; padding-left: 0; }
+.a11y-tree ul[role="group"] { padding-left: 1.1rem; }
+.a11y-tree-item { display: flex; align-items: center; gap: 0.25rem; padding: 0.2rem 0.4rem; border-radius: 4px; cursor: pointer; }
+.a11y-tree-item:hover { background: var(--mud-palette-action-default-hover); }
+.a11y-tree-item.selected { background: var(--mud-palette-primary-hover); font-weight: 600; }
+.a11y-tree-item:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: 1px; }
+.a11y-tree-toggle { display: inline-block; width: 1.1rem; text-align: center; border: 0; background: none; padding: 0; cursor: pointer; color: inherit; font-size: 0.8rem; }

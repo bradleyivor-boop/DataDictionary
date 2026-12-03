@@ -7,7 +7,7 @@ namespace DataDictionary.E2E.Tests;
 /// <summary>E2E-02 (objects): a Steward creates an object and its owners; rule errors show with their IDs; a Reader sees no drafts.</summary>
 public class ObjectTests : PageTest
 {
-    private static readonly string BaseUrl = GridPage.BaseUrl;
+    private static readonly string BaseUrl = Site.BaseUrl;
     private static readonly Regex ObjectUrl = new("/objects/[0-9a-f-]{36}$");
 
     private async Task SignInAsync(string user) => await Page.GotoAsync($"{BaseUrl}/dev-login/{user}");

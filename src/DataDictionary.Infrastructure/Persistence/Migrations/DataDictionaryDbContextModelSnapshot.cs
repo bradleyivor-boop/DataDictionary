@@ -659,6 +659,11 @@ namespace DataDictionary.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasFilter("[IsDeleted] = 0");
 
+                    b.HasIndex(new[] { "ItemId" }, "IX_DictionaryItemRevisions_List")
+                        .HasFilter("[IsDeleted] = 0");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex(new[] { "ItemId" }, "IX_DictionaryItemRevisions_List"), new[] { "State", "FieldLabel", "DataTypeId", "ClassificationId", "GlossaryTermId", "RetentionScheduleId", "Requirement", "ContainsPii", "SpecialCategory", "IsCriticalDataElement", "RevisionNumber" });
+
                     b.HasIndex(new[] { "ItemId" }, "UX_DictionaryItemRevisions_Current")
                         .IsUnique()
                         .HasFilter("[IsDeleted] = 0 AND [State] = 'Approved'");

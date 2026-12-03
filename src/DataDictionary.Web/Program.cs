@@ -8,7 +8,6 @@ using DataDictionary.Infrastructure;
 using DataDictionary.Web.Components;
 using DataDictionary.Web.Identity;
 using DataDictionary.Web.Security;
-using DataDictionary.Web.Spikes;
 using MudBlazor.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
@@ -47,8 +46,7 @@ builder.Services.AddScoped<CompositionService>();
 builder.Services.AddScoped<IItemStore, ItemStore>();
 builder.Services.AddScoped<ItemService>();
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
-builder.Services.AddMudServices();
-builder.Services.AddSingleton<SyntheticItemSource>(); // grid spike only (AC-P0-11); removed after ADR-0018
+builder.Services.AddMudServices(config => config.SnackbarConfiguration.SnackbarVariant = MudBlazor.Variant.Filled);
 
 // Deny by default (R-SEC-01): every route needs an authenticated caller unless it opts out with AllowAnonymous.
 builder.Services.AddAuthorizationBuilder()
@@ -74,22 +72,11 @@ if (app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("Databas
 
 app.UseSecurityHeaders();
 
-// Scale-out spike only (AC-P0-12): lets tests see which instance answered. Removed after the ADR is accepted.
-var instanceId = app.Configuration["Instance:Id"];
-if (!string.IsNullOrWhiteSpace(instanceId))
-{
-    app.Use((context, next) =>
-    {
-        context.Response.Headers["X-Instance-Id"] = instanceId;
-        return next(context);
-    });
-}
-
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
 
-app.MapStaticAssets();
+app.MapStaticAssets().AllowAnonymous(); // stylesheets and scripts are public files
 app.MapHealthChecks("/health").AllowAnonymous();
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 DevIdentityRegistration.MapIfEnabled(app, devIdentity);

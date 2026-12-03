@@ -33,8 +33,6 @@ jobs:
       - name: End-to-end with 50 concurrent users
         run: pwsh tests/run-e2e.ps1
 
-      - name: Scale-out and failover
-        run: pwsh tests/run-scaleout.ps1
 
       - name: Upload results
         if: always()
