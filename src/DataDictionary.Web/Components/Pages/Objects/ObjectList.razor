@@ -1,0 +1,120 @@
+@page "/objects"
+@using DataDictionary.Application.Catalogues
+@using DataDictionary.Application.Objects
+@inject ObjectService Service
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<PageTitle>Objects</PageTitle>
+<MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">Business objects</MudText>
+
+@if (!Service.CanRead)
+{
+    <AccessDenied />
+}
+else
+{
+    <MudStack Row="true" Class="mb-2" AlignItems="AlignItems.Center">
+        <MudTextField T="string" Label="Search by name" Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true"
+                      DebounceInterval="300" OnDebounceIntervalElapsed="OnSearchAsync" Clearable="true" />
+        @if (Service.CanWrite)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/objects/new" id="new-object">New object</MudButton>
+            <MudSwitch T="bool" Value="_showDeleted" ValueChanged="OnShowDeletedAsync" Label="Show deleted" Color="Color.Primary" />
+        }
+    </MudStack>
+
+    <div id="grid-status" role="status" data-total="@_total">@_total matching objects</div>
+
+    <MudDataGrid T="ObjectSummary" @ref="_grid" ServerData="LoadAsync" Dense="true" Hover="true"
+                 SortMode="SortMode.Single" Filterable="false" Elevation="0">
+        <Columns>
+            <PropertyColumn Property="x => x.Name" Title="Name">
+                <CellTemplate>
+                    @if (context.Item.IsDeleted)
+                    {
+                        <span>@context.Item.Name (deleted)</span>
+                    }
+                    else
+                    {
+                        <MudLink Href="@($"/objects/{context.Item.Id}")">@context.Item.Name</MudLink>
+                    }
+                </CellTemplate>
+            </PropertyColumn>
+            <PropertyColumn Property="x => x.DomainName" Title="Domain" />
+            <PropertyColumn Property="x => x.ObjectType" Title="Type" />
+            <PropertyColumn Property="x => x.RevisionState" Title="Revision state" />
+            <PropertyColumn Property="x => x.LifecycleStatus" Title="Lifecycle" />
+            <PropertyColumn Property="x => x.OwnerCount" Title="Owners" />
+            @if (Service.CanWrite)
+            {
+                <TemplateColumn T="ObjectSummary" Title="Actions" Sortable="false">
+                    <CellTemplate>
+                        @if (context.Item.IsDeleted)
+                        {
+                            <MudButton Size="Size.Small" OnClick="() => RestoreAsync(context.Item)" aria-label="@($"Restore {context.Item.Name}")">Restore</MudButton>
+                        }
+                    </CellTemplate>
+                </TemplateColumn>
+            }
+        </Columns>
+        <PagerContent>
+            <MudDataGridPager T="ObjectSummary" PageSizeOptions="new[] { 10, 25, 50, 100 }" />
+        </PagerContent>
+    </MudDataGrid>
+}
+
+@code {
+    private MudDataGrid<ObjectSummary>? _grid;
+    private string? _search;
+    private bool _showDeleted;
+    private int _total;
+
+    private async Task<GridData<ObjectSummary>> LoadAsync(GridState<ObjectSummary> state)
+    {
+        var sort = state.SortDefinitions.FirstOrDefault();
+        var result = await Service.ListAsync(
+            new PagedQuery(_search, sort?.SortBy, sort?.Descending ?? false, state.Page * state.PageSize, state.PageSize), _showDeleted);
+        _total = result.Total;
+        return new GridData<ObjectSummary> { TotalItems = result.Total, Items = result.Items };
+    }
+
+    private async Task OnSearchAsync(string value)
+    {
+        _search = value;
+        await ReloadAsync();
+    }
+
+    private async Task OnShowDeletedAsync(bool value)
+    {
+        _showDeleted = value;
+        await ReloadAsync();
+    }
+
+    private async Task RestoreAsync(ObjectSummary item)
+    {
+        try
+        {
+            await Service.RestoreAsync(item.Id);
+            Snackbar.Add($"Restored {item.Name}.", Severity.Success);
+        }
+        catch (BusinessRuleException ex)
+        {
+            Snackbar.Add($"{ex.RuleId}: {ex.Message}", Severity.Error);
+        }
+        catch (NotFoundException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        if (_grid is not null)
+        {
+            await _grid.ReloadServerData();
+        }
+    }
+}

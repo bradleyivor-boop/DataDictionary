@@ -12,7 +12,7 @@ public class CatalogueTests : PageTest
     private async Task OpenAsync(string user, string slug)
     {
         await Page.GotoAsync($"{BaseUrl}/dev-login/{user}");
-        await Page.GotoAsync($"{BaseUrl}/catalogues/{slug}");
+        await Page.GotoAsync($"{BaseUrl}/catalogues/{slug}", new() { WaitUntil = WaitUntilState.NetworkIdle });
         await Page.Locator("#grid-status").WaitForAsync();
     }
 

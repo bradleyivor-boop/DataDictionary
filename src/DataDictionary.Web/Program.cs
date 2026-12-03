@@ -1,5 +1,6 @@
 using DataDictionary.Application.Abstractions;
 using DataDictionary.Application.Catalogues;
+using DataDictionary.Application.Objects;
 using DataDictionary.Infrastructure.Persistence;
 using DataDictionary.Web.Api;
 using DataDictionary.Infrastructure;
@@ -38,6 +39,8 @@ var connectionString = builder.Configuration.GetConnectionString("DataDictionary
 builder.Services.AddPersistence(connectionString);
 builder.Services.AddScoped<ICatalogueStore, CatalogueStore>();
 builder.Services.AddScoped<CatalogueService>();
+builder.Services.AddScoped<IObjectStore, ObjectStore>();
+builder.Services.AddScoped<ObjectService>();
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 builder.Services.AddMudServices();
 builder.Services.AddSingleton<SyntheticItemSource>(); // grid spike only (AC-P0-11); removed after ADR-0018
@@ -86,6 +89,7 @@ app.MapHealthChecks("/health").AllowAnonymous();
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 DevIdentityRegistration.MapIfEnabled(app, devIdentity);
 app.MapCatalogueApi();
+app.MapObjectApi();
 
 app.Run();
 

@@ -28,7 +28,8 @@ public class DictionaryObject : Entity
 
     public IReadOnlyList<DictionaryObjectRevision> Revisions => _revisions;
 
-    public IReadOnlyList<ObjectOwnership> Owners => _owners;
+    /// <summary>Live ownership entries; removed ones stay in the table, soft-deleted (R-OBJ-04 style, audited).</summary>
+    public IReadOnlyList<ObjectOwnership> Owners => _owners.Where(o => !o.IsDeleted).ToList();
 
     public DictionaryObjectRevision? WorkingRevision =>
         _revisions.SingleOrDefault(r => r.State is RevisionState.Draft or RevisionState.Proposed);
@@ -96,10 +97,41 @@ public class DictionaryObject : Entity
         }
     }
 
+    /// <summary>R-OBJ-04: soft delete of a never-approved object cascades to its revisions and ownership.</summary>
+    public void Delete()
+    {
+        EnsureCanDelete();
+        MarkDeleted();
+        foreach (var revision in _revisions)
+        {
+            revision.MarkDeleted();
+        }
+
+        foreach (var owner in _owners)
+        {
+            owner.MarkDeleted();
+        }
+    }
+
+    /// <summary>Restores the object and what was deleted with it. The caller re-checks name uniqueness (the database enforces it too).</summary>
+    public void RestoreWithChildren()
+    {
+        Restore();
+        foreach (var revision in _revisions)
+        {
+            revision.Restore();
+        }
+
+        foreach (var owner in _owners)
+        {
+            owner.Restore();
+        }
+    }
+
     public ObjectOwnership AddOwner(OwnerRole role, PrincipalType principalType, string? principalId, string? displayName, string? email)
     {
         var owner = new ObjectOwnership(role, principalType, principalId, displayName, email);
-        if (_owners.Any(o => o.Role == role && string.Equals(o.IdentityKey, owner.IdentityKey, StringComparison.OrdinalIgnoreCase)))
+        if (Owners.Any(o => o.Role == role && string.Equals(o.IdentityKey, owner.IdentityKey, StringComparison.OrdinalIgnoreCase)))
         {
             throw new RuleViolationException("R-OWN-02", "That person or group already holds this role on the object.");
         }
@@ -110,23 +142,25 @@ public class DictionaryObject : Entity
 
     public void RemoveOwner(ObjectOwnership owner)
     {
-        if (!_owners.Remove(owner))
+        if (!_owners.Contains(owner) || owner.IsDeleted)
         {
             throw new RuleViolationException("R-OWN-02", "That ownership entry does not belong to this object.");
         }
+
+        owner.MarkDeleted();
     }
 
     /// <summary>R-OWN-01: a revision cannot be approved without at least one Owner.</summary>
     public void EnsureCanApprove()
     {
-        if (_owners.All(o => o.Role != OwnerRole.Owner))
+        if (Owners.All(o => o.Role != OwnerRole.Owner))
         {
             throw new RuleViolationException("R-OWN-01", "An object needs at least one Owner before it can be approved.");
         }
     }
 
     public IReadOnlyList<string> ApprovalWarnings() =>
-        _owners.Any(o => o.Role == OwnerRole.Steward) ? [] : ["The object has no Steward; one is recommended."];
+        Owners.Any(o => o.Role == OwnerRole.Steward) ? [] : ["The object has no Steward; one is recommended."];
 
     internal DictionaryObjectRevision AddRevision(int revisionNumber)
     {

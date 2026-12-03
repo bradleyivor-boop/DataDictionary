@@ -1,0 +1,318 @@
+@page "/objects/new"
+@page "/objects/{Id:guid}"
+@using DataDictionary.Application.Catalogues
+@using DataDictionary.Application.Objects
+@inject ObjectService Service
+@inject NavigationManager Navigation
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+
+<PageTitle>@(_model.Id == Guid.Empty ? "New object" : _model.Name)</PageTitle>
+
+@if (!Service.CanRead)
+{
+    <AccessDenied />
+}
+else if (_notFound)
+{
+    <MudAlert Severity="Severity.Warning" role="alert">This object does not exist, or you cannot see it.</MudAlert>
+    <MudLink Href="/objects">Back to objects</MudLink>
+}
+else if (_loaded)
+{
+    <MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">@(_model.Id == Guid.Empty ? "New object" : _model.Name)</MudText>
+
+    @if (_model.Id != Guid.Empty)
+    {
+        <MudStack Row="true" Class="mb-3">
+            <MudChip T="string" Size="Size.Small" id="revision-state">Revision @_model.RevisionNumber: @_model.RevisionState</MudChip>
+            <MudChip T="string" Size="Size.Small">@_model.LifecycleStatus</MudChip>
+        </MudStack>
+        @if (!_model.IsEditable)
+        {
+            <MudAlert Severity="Severity.Info" Class="mb-3">
+                This revision cannot be edited here. Approved content changes through a new Draft revision.
+            </MudAlert>
+        }
+    }
+
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-3" role="alert" id="object-error">
+            @if (_ruleId is not null)
+            {
+                <strong>@_ruleId</strong>
+                <span> </span>
+            }
+            @_error
+        </MudAlert>
+    }
+
+    @foreach (var warning in _model.Warnings)
+    {
+        <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-1">@warning</MudAlert>
+    }
+
+    <MudPaper Class="pa-4 my-3" Elevation="0" Outlined="true">
+        <MudTextField @bind-Value="_model.Name" Label="Name" Required="true" MaxLength="200" ReadOnly="@(!_model.IsEditable)" Class="mb-2" />
+        <MudSelect T="Guid?" @bind-Value="_model.DomainId" Label="Data domain" Clearable="true" ReadOnly="@(!_model.IsEditable)" Class="mb-2">
+            @foreach (var domain in _lookups.Domains)
+            {
+                <MudSelectItem T="Guid?" Value="@domain.Id">@domain.Name</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="string" @bind-Value="_model.ObjectType" Label="Object type" Required="true" ReadOnly="@(!_model.IsEditable)" Class="mb-2">
+            @foreach (var type in ObjectTypes)
+            {
+                <MudSelectItem T="string" Value="@type">@type</MudSelectItem>
+            }
+        </MudSelect>
+        <MudTextField @bind-Value="_model.BusinessDefinition" Label="Business definition" Lines="4" ReadOnly="@(!_model.IsEditable)" Class="mb-2" />
+        <MudTextField @bind-Value="_model.SystemOfRecord" Label="System of record" MaxLength="200" ReadOnly="@(!_model.IsEditable)" Class="mb-2" />
+        <MudSelect T="Guid?" @bind-Value="_model.GoldenRecordPlatformId" Label="Golden-record platform" Clearable="true" ReadOnly="@(!_model.IsEditable)" Class="mb-2">
+            @foreach (var platform in _lookups.Platforms)
+            {
+                <MudSelectItem T="Guid?" Value="@platform.Id">@platform.Name</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="Guid?" @bind-Value="_model.RetentionScheduleId" Label="Retention schedule" Clearable="true" ReadOnly="@(!_model.IsEditable)" Class="mb-2">
+            @foreach (var schedule in _lookups.RetentionSchedules)
+            {
+                <MudSelectItem T="Guid?" Value="@schedule.Id">@schedule.Name</MudSelectItem>
+            }
+        </MudSelect>
+        <MudNumericField T="int?" @bind-Value="_model.ReviewFrequencyMonths" Label="Review frequency (months, 1 to 60)" Min="1" Max="60" ReadOnly="@(!_model.IsEditable)" Class="mb-2" />
+        <MudTextField @bind-Value="_model.VersionLabel" Label="Version label" MaxLength="50" ReadOnly="@(!_model.IsEditable)" Class="mb-2" />
+
+        <MudStack Row="true">
+            @if (_model.IsEditable)
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="_busy" id="save-object">Save</MudButton>
+            }
+            @if (_model.Id != Guid.Empty && _model.CanDelete)
+            {
+                <MudButton Color="Color.Error" OnClick="DeleteAsync" Disabled="_busy">Delete</MudButton>
+            }
+            <MudButton Href="/objects">Back to objects</MudButton>
+        </MudStack>
+    </MudPaper>
+
+    @if (_model.Id != Guid.Empty)
+    {
+        <MudText Typo="Typo.h5" HtmlTag="h2" Class="mb-2">Ownership</MudText>
+        @if (_model.Owners.Count == 0)
+        {
+            <MudText Class="mb-2">No owners yet. An Owner is needed before the object can be approved.</MudText>
+        }
+        else
+        {
+            <MudSimpleTable Dense="true" Class="mb-3" id="owners-table">
+                <thead>
+                    <tr><th>Role</th><th>Type</th><th>Name</th><th>Identifier</th><th></th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var owner in _model.Owners)
+                    {
+                        <tr>
+                            <td>@owner.Role</td>
+                            <td>@owner.PrincipalType</td>
+                            <td>@owner.DisplayName</td>
+                            <td>@(owner.PrincipalType == "External" ? owner.Email : owner.PrincipalId)</td>
+                            <td>
+                                @if (Service.CanWrite)
+                                {
+                                    <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => RemoveOwnerAsync(owner)"
+                                               aria-label="@($"Remove {owner.DisplayName ?? owner.PrincipalId}")">Remove</MudButton>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        }
+
+        @if (Service.CanWrite)
+        {
+            <MudPaper Class="pa-4" Elevation="0" Outlined="true">
+                <MudText Typo="Typo.h6" HtmlTag="h3" Class="mb-2">Add an owner</MudText>
+                <MudSelect T="string" @bind-Value="_newOwner.Role" Label="Role" Class="mb-2">
+                    @foreach (var role in OwnerRoles)
+                    {
+                        <MudSelectItem T="string" Value="@role">@role</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudSelect T="string" @bind-Value="_newOwner.PrincipalType" Label="Kind of owner" Class="mb-2">
+                    @foreach (var kind in PrincipalTypes)
+                    {
+                        <MudSelectItem T="string" Value="@kind">@kind</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudTextField @bind-Value="_newOwner.DisplayName" Label="Name" MaxLength="200" Class="mb-2" />
+                @if (_newOwner.PrincipalType == "External")
+                {
+                    <MudTextField @bind-Value="_newOwner.Email" Label="Email" MaxLength="256" Class="mb-2" />
+                }
+                else
+                {
+                    <MudTextField @bind-Value="_newOwner.PrincipalId" Label="Entra object id" MaxLength="100" Class="mb-2" />
+                }
+
+                @if (_ownerError is not null)
+                {
+                    <MudAlert Severity="Severity.Error" Class="mb-2" role="alert" id="owner-error">
+                        <strong>@_ownerRuleId</strong> @_ownerError
+                    </MudAlert>
+                }
+
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="AddOwnerAsync" Disabled="_busy" id="add-owner">Add owner</MudButton>
+            </MudPaper>
+        }
+    }
+}
+
+@code {
+    private static readonly string[] ObjectTypes = ["MasterData", "Transactional", "Canonical"];
+    private static readonly string[] OwnerRoles = ["Owner", "Steward", "Custodian", "Stakeholder"];
+    private static readonly string[] PrincipalTypes = ["User", "Group", "External"];
+
+    private ObjectDetail _model = new() { IsEditable = true };
+    private ObjectLookups _lookups = new();
+    private OwnerEntry _newOwner = new();
+    private bool _loaded;
+    private bool _notFound;
+    private bool _busy;
+    private string? _error;
+    private string? _ruleId;
+    private string? _ownerError;
+    private string? _ownerRuleId;
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _loaded = false;
+        _notFound = false;
+        _error = null;
+        if (!Service.CanRead)
+        {
+            return;
+        }
+
+        _lookups = await Service.LookupsAsync();
+        if (Id == Guid.Empty)
+        {
+            _model = new ObjectDetail { IsEditable = Service.CanWrite };
+            _notFound = !Service.CanWrite;
+        }
+        else
+        {
+            try
+            {
+                _model = await Service.GetAsync(Id);
+            }
+            catch (NotFoundException)
+            {
+                _notFound = true;
+            }
+        }
+
+        _loaded = true;
+    }
+
+    private async Task SaveAsync()
+    {
+        _error = null;
+        _ruleId = null;
+        _busy = true;
+        try
+        {
+            var wasNew = _model.Id == Guid.Empty;
+            _model = await Service.SaveAsync(_model);
+            Snackbar.Add("Saved.", Severity.Success);
+            if (wasNew)
+            {
+                Navigation.NavigateTo($"/objects/{_model.Id}");
+            }
+        }
+        catch (BusinessRuleException ex)
+        {
+            _ruleId = ex.RuleId;
+            _error = ex.Message;
+        }
+        catch (ConcurrencyConflictException ex)
+        {
+            _ruleId = "Conflict";
+            _error = ex.Message;
+        }
+        catch (ForbiddenException ex)
+        {
+            _error = ex.Message;
+        }
+        catch (NotFoundException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        var confirmed = await Dialogs.ShowMessageBox($"Delete '{_model.Name}'?",
+            "Its owners are deleted with it. It can be restored from the object list while 'Show deleted' is on.", yesText: "Delete", cancelText: "Cancel");
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        try
+        {
+            await Service.DeleteAsync(_model.Id, _model.RowVersion);
+            Snackbar.Add("Deleted.", Severity.Success);
+            Navigation.NavigateTo("/objects");
+        }
+        catch (BusinessRuleException ex)
+        {
+            _ruleId = ex.RuleId;
+            _error = ex.Message;
+        }
+        catch (ConcurrencyConflictException ex)
+        {
+            _ruleId = "Conflict";
+            _error = ex.Message;
+        }
+    }
+
+    private async Task AddOwnerAsync()
+    {
+        _ownerError = null;
+        _ownerRuleId = null;
+        _busy = true;
+        try
+        {
+            var owners = await Service.AddOwnerAsync(_model.Id, _newOwner);
+            _model.Owners = owners.Owners;
+            _model.Warnings = owners.Warnings;
+            _newOwner = new OwnerEntry();
+        }
+        catch (BusinessRuleException ex)
+        {
+            _ownerRuleId = ex.RuleId;
+            _ownerError = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task RemoveOwnerAsync(OwnerEntry owner)
+    {
+        var updated = await Service.RemoveOwnerAsync(_model.Id, owner.Id);
+        _model.Owners = updated.Owners;
+        _model.Warnings = updated.Warnings;
+    }
+}

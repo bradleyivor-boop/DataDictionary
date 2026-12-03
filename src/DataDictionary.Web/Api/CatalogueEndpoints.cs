@@ -64,7 +64,7 @@ public static class CatalogueEndpoints
     private static IResult UnknownCatalogue(string slug) =>
         Results.Problem(title: "Unknown catalogue", detail: $"'{slug}' is not a catalogue.", statusCode: StatusCodes.Status404NotFound);
 
-    private static async ValueTask<object?> HandleErrorsAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+    internal static async ValueTask<object?> HandleErrorsAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
         try
         {

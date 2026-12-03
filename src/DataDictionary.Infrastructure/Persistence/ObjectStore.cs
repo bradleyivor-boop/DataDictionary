@@ -1,0 +1,305 @@
+using System.Linq.Expressions;
+using DataDictionary.Application.Catalogues;
+using DataDictionary.Application.Objects;
+using DataDictionary.Domain.Common;
+using DataDictionary.Domain.Dictionary;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+
+namespace DataDictionary.Infrastructure.Persistence;
+
+public sealed class ObjectStore(DataDictionaryDbContext db) : IObjectStore
+{
+    private const int UniqueIndexViolation = 2601;
+    private const int UniqueConstraintViolation = 2627;
+
+    // Member-initialiser projection (not a constructor call) so that search and sort can still be translated to SQL.
+    private sealed class Row
+    {
+        public Guid Id { get; init; }
+
+        public string Name { get; init; } = "";
+
+        public string? DomainName { get; init; }
+
+        public ObjectType? ObjectType { get; init; }
+
+        public RevisionState? State { get; init; }
+
+        public int? RevisionNumber { get; init; }
+
+        public LifecycleStatus LifecycleStatus { get; init; }
+
+        public int OwnerCount { get; init; }
+
+        public bool IsDeleted { get; init; }
+    }
+
+    public async Task<PagedResult<ObjectSummary>> ListAsync(PagedQuery query, bool includeUnapproved, bool includeDeleted, CancellationToken cancellationToken)
+    {
+        var objects = includeDeleted ? db.DictionaryObjects.IgnoreQueryFilters() : db.DictionaryObjects;
+        var rows = objects.AsNoTracking()
+            .Where(o => includeUnapproved || o.Revisions.Any(r => r.State == RevisionState.Approved))
+            .Select(o => new Row
+            {
+                Id = o.Id,
+                Name = o.Name,
+                DomainName = db.DataDomains.Where(d => d.Id == o.DomainId).Select(d => d.Name).FirstOrDefault(),
+                ObjectType = o.Revisions.Where(r => r.State != RevisionState.Superseded && (includeUnapproved || r.State == RevisionState.Approved))
+                    .OrderBy(r => r.State == RevisionState.Approved ? 1 : 0).Select(r => (ObjectType?)r.ObjectType).FirstOrDefault(),
+                State = o.Revisions.Where(r => r.State != RevisionState.Superseded && (includeUnapproved || r.State == RevisionState.Approved))
+                    .OrderBy(r => r.State == RevisionState.Approved ? 1 : 0).Select(r => (RevisionState?)r.State).FirstOrDefault(),
+                RevisionNumber = o.Revisions.Where(r => r.State != RevisionState.Superseded && (includeUnapproved || r.State == RevisionState.Approved))
+                    .OrderBy(r => r.State == RevisionState.Approved ? 1 : 0).Select(r => (int?)r.RevisionNumber).FirstOrDefault(),
+                LifecycleStatus = o.LifecycleStatus,
+                OwnerCount = o.Owners.Count(w => !w.IsDeleted),
+                IsDeleted = o.IsDeleted,
+            });
+
+        var search = query.Search?.Trim();
+        if (!string.IsNullOrEmpty(search))
+        {
+            rows = rows.Where(r => r.Name.Contains(search));
+        }
+
+        var total = await rows.CountAsync(cancellationToken);
+        var key = SortKey(query.SortBy);
+        var descending = query.Descending && (key is not null || query.SortBy?.Trim().ToLowerInvariant() == "name");
+        key ??= r => r.Name;
+        var ordered = descending ? rows.OrderByDescending(key) : rows.OrderBy(key);
+
+        var page = await ordered.Skip(query.SafeSkip).Take(query.SafeTake).ToListAsync(cancellationToken);
+        return new PagedResult<ObjectSummary>(
+            page.Select(r => new ObjectSummary(r.Id, r.Name, r.DomainName, r.ObjectType?.ToString() ?? "", r.State?.ToString() ?? "",
+                r.RevisionNumber ?? 0, r.LifecycleStatus.ToString(), r.OwnerCount, r.IsDeleted)).ToList(),
+            total);
+    }
+
+    public async Task<ObjectDetail?> GetAsync(Guid id, bool includeUnapproved, CancellationToken cancellationToken)
+    {
+        var obj = await db.DictionaryObjects.AsNoTracking().Include(o => o.Revisions).Include(o => o.Owners)
+            .FirstOrDefaultAsync(o => o.Id == id, cancellationToken);
+        return obj is null ? null : ToDetail(obj, includeUnapproved);
+    }
+
+    public async Task<ObjectDetail> SaveAsync(ObjectDetail detail, CancellationToken cancellationToken)
+    {
+        db.ChangeTracker.Clear();
+        var content = await BuildContentAsync(detail, cancellationToken);
+        await EnsureDomainExistsAsync(detail.DomainId, cancellationToken);
+
+        DictionaryObject obj;
+        if (detail.Id == Guid.Empty)
+        {
+            obj = DictionaryObject.Create(detail.Name, detail.DomainId, content);
+            db.DictionaryObjects.Add(obj);
+        }
+        else
+        {
+            obj = await LoadAsync(detail.Id, detail.RowVersion, cancellationToken);
+            if (!string.Equals(obj.Name, detail.Name?.Trim(), StringComparison.Ordinal))
+            {
+                obj.Rename(detail.Name);
+            }
+
+            obj.MoveToDomain(detail.DomainId);
+            obj.UpdateDraft(content);
+
+            // Revision content lives in another table; touching the header makes its row version guard the whole edit.
+            db.Entry(obj).Property(o => o.ModifiedUtc).IsModified = true;
+        }
+
+        await SaveChangesAsync("R-OBJ-01", cancellationToken);
+        return (await GetAsync(obj.Id, includeUnapproved: true, cancellationToken))!;
+    }
+
+    public async Task DeleteAsync(Guid id, string? rowVersion, CancellationToken cancellationToken)
+    {
+        db.ChangeTracker.Clear();
+        var obj = await LoadAsync(id, rowVersion, cancellationToken);
+        obj.Delete();
+        await SaveChangesAsync("R-OBJ-01", cancellationToken);
+    }
+
+    public async Task<ObjectDetail> RestoreAsync(Guid id, CancellationToken cancellationToken)
+    {
+        db.ChangeTracker.Clear();
+        var obj = await db.DictionaryObjects.IgnoreQueryFilters().Include(o => o.Revisions).Include(o => o.Owners)
+            .FirstOrDefaultAsync(o => o.Id == id, cancellationToken) ?? throw new NotFoundException($"Object {id} was not found.");
+        if (!obj.IsDeleted)
+        {
+            throw new RuleViolationException("R-OBJ-04", "The object is not deleted.");
+        }
+
+        obj.RestoreWithChildren();
+        await SaveChangesAsync("R-OBJ-01", cancellationToken);
+        return (await GetAsync(id, includeUnapproved: true, cancellationToken))!;
+    }
+
+    public async Task<ObjectDetail> AddOwnerAsync(Guid objectId, OwnerEntry owner, CancellationToken cancellationToken)
+    {
+        db.ChangeTracker.Clear();
+        var obj = await db.DictionaryObjects.Include(o => o.Owners).FirstOrDefaultAsync(o => o.Id == objectId, cancellationToken)
+            ?? throw new NotFoundException($"Object {objectId} was not found.");
+        obj.AddOwner(
+            ParseEnum<OwnerRole>(owner.Role, "Role", "R-OWN-02"),
+            ParseEnum<PrincipalType>(owner.PrincipalType, "Principal type", "R-OWN-02"),
+            owner.PrincipalId, owner.DisplayName, owner.Email);
+        await SaveChangesAsync("R-OWN-02", cancellationToken);
+        return (await GetAsync(objectId, includeUnapproved: true, cancellationToken))!;
+    }
+
+    public async Task<ObjectDetail> RemoveOwnerAsync(Guid objectId, Guid ownerId, CancellationToken cancellationToken)
+    {
+        db.ChangeTracker.Clear();
+        var obj = await db.DictionaryObjects.Include(o => o.Owners).FirstOrDefaultAsync(o => o.Id == objectId, cancellationToken)
+            ?? throw new NotFoundException($"Object {objectId} was not found.");
+        var owner = obj.Owners.FirstOrDefault(o => o.Id == ownerId) ?? throw new NotFoundException($"Ownership entry {ownerId} was not found.");
+        obj.RemoveOwner(owner);
+        await SaveChangesAsync("R-OWN-02", cancellationToken);
+        return (await GetAsync(objectId, includeUnapproved: true, cancellationToken))!;
+    }
+
+    public async Task<ObjectLookups> LookupsAsync(CancellationToken cancellationToken) => new()
+    {
+        Domains = await db.DataDomains.AsNoTracking().OrderBy(d => d.Name).Select(d => new LookupItem(d.Id, d.Name)).ToListAsync(cancellationToken),
+        Platforms = await db.Platforms.AsNoTracking().Where(p => p.IsActive).OrderBy(p => p.Name).Select(p => new LookupItem(p.Id, p.Name)).ToListAsync(cancellationToken),
+        RetentionSchedules = await db.RetentionSchedules.AsNoTracking().Where(r => r.IsActive).OrderBy(r => r.Name).Select(r => new LookupItem(r.Id, r.Name)).ToListAsync(cancellationToken),
+    };
+
+    private async Task<DictionaryObject> LoadAsync(Guid id, string? rowVersion, CancellationToken cancellationToken)
+    {
+        var obj = await db.DictionaryObjects.Include(o => o.Revisions).Include(o => o.Owners).FirstOrDefaultAsync(o => o.Id == id, cancellationToken)
+            ?? throw new NotFoundException($"Object {id} was not found; it may have been deleted.");
+        if (string.IsNullOrEmpty(rowVersion))
+        {
+            throw new RuleViolationException("R-OBJ-01", "The row version is required to change an existing object; reload it and try again.");
+        }
+
+        db.Entry(obj).Property(nameof(Entity.RowVersion)).OriginalValue = Convert.FromBase64String(rowVersion);
+        return obj;
+    }
+
+    private async Task<ObjectContent> BuildContentAsync(ObjectDetail d, CancellationToken cancellationToken)
+    {
+        CatalogueRef? retention = null;
+        if (d.RetentionScheduleId is { } scheduleId)
+        {
+            var schedule = await db.RetentionSchedules.AsNoTracking().Where(r => r.Id == scheduleId)
+                .Select(r => new { r.IsActive }).FirstOrDefaultAsync(cancellationToken)
+                ?? throw new RuleViolationException("R-OBJ-03", "The chosen retention schedule does not exist.");
+            retention = new CatalogueRef(scheduleId, schedule.IsActive);
+        }
+
+        if (d.GoldenRecordPlatformId is { } platformId && !await db.Platforms.AnyAsync(p => p.Id == platformId, cancellationToken))
+        {
+            throw new RuleViolationException("R-OBJ-01", "The chosen golden-record platform does not exist.");
+        }
+
+        return new ObjectContent(
+            ParseEnum<ObjectType>(d.ObjectType, "Object type", "R-OBJ-02"),
+            d.BusinessDefinition, d.SystemOfRecord, d.GoldenRecordPlatformId, retention, d.ReviewFrequencyMonths, d.VersionLabel);
+    }
+
+    private async Task EnsureDomainExistsAsync(Guid? domainId, CancellationToken cancellationToken)
+    {
+        if (domainId is { } id && !await db.DataDomains.AnyAsync(d => d.Id == id, cancellationToken))
+        {
+            throw new RuleViolationException("R-DOM-01", "The chosen domain does not exist.");
+        }
+    }
+
+    private async Task SaveChangesAsync(string duplicateRule, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ConcurrencyConflictException();
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: UniqueIndexViolation or UniqueConstraintViolation })
+        {
+            throw new RuleViolationException(duplicateRule, duplicateRule == "R-OWN-02"
+                ? "That person or group already holds this role on the object."
+                : "An object with this name already exists.");
+        }
+        finally
+        {
+            db.ChangeTracker.Clear();
+        }
+    }
+
+    private static ObjectDetail? ToDetail(DictionaryObject obj, bool includeUnapproved)
+    {
+        var revision = includeUnapproved ? obj.WorkingRevision ?? obj.CurrentRevision : obj.CurrentRevision;
+        if (revision is null)
+        {
+            return null;
+        }
+
+        var warnings = new List<string>();
+        try
+        {
+            obj.EnsureCanApprove();
+        }
+        catch (RuleViolationException ex)
+        {
+            warnings.Add(ex.Message[(ex.RuleId.Length + 2)..]);
+        }
+
+        warnings.AddRange(obj.ApprovalWarnings());
+
+        var canDelete = true;
+        try
+        {
+            obj.EnsureCanDelete();
+        }
+        catch (RuleViolationException)
+        {
+            canDelete = false;
+        }
+
+        return new ObjectDetail
+        {
+            Id = obj.Id,
+            Name = obj.Name,
+            DomainId = obj.DomainId,
+            ObjectType = revision.ObjectType.ToString(),
+            BusinessDefinition = revision.BusinessDefinition,
+            SystemOfRecord = revision.SystemOfRecord,
+            GoldenRecordPlatformId = revision.GoldenRecordPlatformId,
+            RetentionScheduleId = revision.RetentionScheduleId,
+            ReviewFrequencyMonths = revision.ReviewFrequencyMonths,
+            VersionLabel = revision.VersionLabel,
+            LifecycleStatus = obj.LifecycleStatus.ToString(),
+            RevisionState = revision.State.ToString(),
+            RevisionNumber = revision.RevisionNumber,
+            IsEditable = obj.LifecycleStatus == LifecycleStatus.Active && revision.State == RevisionState.Draft,
+            CanDelete = canDelete,
+            RowVersion = Convert.ToBase64String(obj.RowVersion),
+            Owners = obj.Owners.Select(o => new OwnerEntry
+            {
+                Id = o.Id, Role = o.Role.ToString(), PrincipalType = o.PrincipalType.ToString(),
+                PrincipalId = o.PrincipalId, DisplayName = o.DisplayName, Email = o.Email,
+            }).ToList(),
+            Warnings = warnings,
+        };
+    }
+
+    private static Expression<Func<Row, object?>>? SortKey(string? by) => by?.Trim().ToLowerInvariant() switch
+    {
+        "domainname" => r => r.DomainName,
+        "objecttype" => r => r.ObjectType,
+        "revisionstate" => r => r.State,
+        "lifecyclestatus" => r => r.LifecycleStatus,
+        "ownercount" => r => r.OwnerCount,
+        _ => null,
+    };
+
+    private static TEnum ParseEnum<TEnum>(string? value, string field, string ruleId) where TEnum : struct, Enum =>
+        Enum.TryParse<TEnum>(value, ignoreCase: false, out var parsed) && Enum.IsDefined(parsed)
+            ? parsed
+            : throw new RuleViolationException(ruleId, $"{field} must be one of: {string.Join(", ", Enum.GetNames<TEnum>())}.");
+}

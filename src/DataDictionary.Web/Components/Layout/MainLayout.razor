@@ -3,6 +3,7 @@
 @using DataDictionary.Application.Catalogues
 @inject ICurrentUser User
 @inject CatalogueService Catalogues
+@inject DataDictionary.Application.Objects.ObjectService Objects
 
 <MudThemeProvider />
 <MudPopoverProvider />
@@ -25,6 +26,10 @@
         <nav aria-label="Main navigation">
             <MudNavMenu>
                 <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Home">Home</MudNavLink>
+                @if (Objects.CanRead)
+                {
+                    <MudNavLink Href="/objects" Icon="@Icons.Material.Filled.Category">Objects</MudNavLink>
+                }
                 @if (Catalogues.CanRead(CatalogueKind.Platform))
                 {
                     <MudNavGroup Title="Catalogues" Icon="@Icons.Material.Filled.LibraryBooks" Expanded="true">
