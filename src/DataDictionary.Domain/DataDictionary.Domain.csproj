@@ -1,2 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <InternalsVisibleTo Include="DataDictionary.Domain.Tests" />
+  </ItemGroup>
 </Project>

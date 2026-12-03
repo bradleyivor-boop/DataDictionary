@@ -204,13 +204,15 @@ public sealed class CatalogueStore(DataDictionaryDbContext db) : ICatalogueStore
             case CatalogueKind.Platform:
             {
                 var e = await db.Platforms.FirstOrDefaultAsync(x => x.Id == id, cancellationToken) ?? throw Missing();
-                return (e, e.Name, await db.DataTypes.CountAsync(t => t.PlatformId == id, cancellationToken));
+                return (e, e.Name, await db.DataTypes.CountAsync(t => t.PlatformId == id, cancellationToken)
+                    + await db.DictionaryObjectRevisions.CountAsync(r => r.GoldenRecordPlatformId == id, cancellationToken));
             }
 
             case CatalogueKind.Domain:
             {
                 var e = await db.DataDomains.FirstOrDefaultAsync(x => x.Id == id, cancellationToken) ?? throw Missing();
-                return (e, e.Name, await db.DataDomains.CountAsync(d => d.ParentDomainId == id, cancellationToken));
+                return (e, e.Name, await db.DataDomains.CountAsync(d => d.ParentDomainId == id, cancellationToken)
+                    + await db.DictionaryObjects.CountAsync(o => o.DomainId == id, cancellationToken));
             }
 
             case CatalogueKind.DataType:
@@ -228,7 +230,7 @@ public sealed class CatalogueStore(DataDictionaryDbContext db) : ICatalogueStore
             case CatalogueKind.Retention:
             {
                 var e = await db.RetentionSchedules.FirstOrDefaultAsync(x => x.Id == id, cancellationToken) ?? throw Missing();
-                return (e, e.Name, 0);
+                return (e, e.Name, await db.DictionaryObjectRevisions.CountAsync(r => r.RetentionScheduleId == id, cancellationToken));
             }
 
             case CatalogueKind.Glossary:

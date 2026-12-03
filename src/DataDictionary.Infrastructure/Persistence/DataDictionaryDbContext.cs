@@ -1,4 +1,5 @@
 using DataDictionary.Domain.Catalogues;
+using DataDictionary.Domain.Dictionary;
 using Microsoft.EntityFrameworkCore;
 
 namespace DataDictionary.Infrastructure.Persistence;
@@ -18,6 +19,12 @@ public class DataDictionaryDbContext(DbContextOptions<DataDictionaryDbContext> o
     public DbSet<RetentionSchedule> RetentionSchedules => Set<RetentionSchedule>();
 
     public DbSet<GlossaryTerm> GlossaryTerms => Set<GlossaryTerm>();
+
+    public DbSet<DictionaryObject> DictionaryObjects => Set<DictionaryObject>();
+
+    public DbSet<DictionaryObjectRevision> DictionaryObjectRevisions => Set<DictionaryObjectRevision>();
+
+    public DbSet<ObjectOwnership> ObjectOwnerships => Set<ObjectOwnership>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -377,6 +377,250 @@ namespace DataDictionary.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("DataDictionary.Domain.Dictionary.DictionaryObject", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid?>("DomainId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<DateOnly?>("LastReviewedOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("LifecycleStatus")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTime>("ModifiedUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DomainId");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("DictionaryObjects", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_DictionaryObjects_LifecycleStatus", "[LifecycleStatus] IN ('Active', 'Deprecated', 'Retired')");
+                        });
+                });
+
+            modelBuilder.Entity("DataDictionary.Domain.Dictionary.DictionaryObjectRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ApprovedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTime?>("ApprovedUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<string>("BusinessDefinition")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ChangeSummary")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid?>("GoldenRecordPlatformId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("ModifiedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTime>("ModifiedUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid>("ObjectId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ObjectType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<Guid?>("RetentionScheduleId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("ReviewFrequencyMonths")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RevisionNumber")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime?>("SupersededUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<string>("SystemOfRecord")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("VersionLabel")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GoldenRecordPlatformId");
+
+                    b.HasIndex("RetentionScheduleId");
+
+                    b.HasIndex("ObjectId", "RevisionNumber")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.HasIndex(new[] { "ObjectId" }, "UX_DictionaryObjectRevisions_Current")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0 AND [State] = 'Approved'");
+
+                    b.HasIndex(new[] { "ObjectId" }, "UX_DictionaryObjectRevisions_Working")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0 AND [State] IN ('Draft', 'Proposed')");
+
+                    b.ToTable("DictionaryObjectRevisions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_DictionaryObjectRevisions_Number", "[RevisionNumber] >= 1");
+
+                            t.HasCheckConstraint("CK_DictionaryObjectRevisions_ObjectType", "[ObjectType] IN ('MasterData', 'Transactional', 'Canonical')");
+
+                            t.HasCheckConstraint("CK_DictionaryObjectRevisions_Review", "[ReviewFrequencyMonths] IS NULL OR [ReviewFrequencyMonths] BETWEEN 1 AND 60");
+
+                            t.HasCheckConstraint("CK_DictionaryObjectRevisions_State", "[State] IN ('Draft', 'Proposed', 'Approved', 'Superseded')");
+                        });
+                });
+
+            modelBuilder.Entity("DataDictionary.Domain.Dictionary.ObjectOwnership", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<string>("DisplayName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("ModifiedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTime>("ModifiedUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid>("ObjectId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("PrincipalId")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("PrincipalType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ObjectId", "Role", "PrincipalType", "PrincipalId", "Email")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("ObjectOwnerships", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ObjectOwnerships_Principal", "([PrincipalType] = 'External' AND [Email] IS NOT NULL AND [DisplayName] IS NOT NULL) OR ([PrincipalType] <> 'External' AND [PrincipalId] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_ObjectOwnerships_PrincipalType", "[PrincipalType] IN ('User', 'Group', 'External')");
+
+                            t.HasCheckConstraint("CK_ObjectOwnerships_Role", "[Role] IN ('Owner', 'Steward', 'Custodian', 'Stakeholder')");
+                        });
+                });
+
             modelBuilder.Entity("DataDictionary.Domain.Catalogues.DataDomain", b =>
                 {
                     b.HasOne("DataDictionary.Domain.Catalogues.DataDomain", null)
@@ -391,6 +635,49 @@ namespace DataDictionary.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("PlatformId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("DataDictionary.Domain.Dictionary.DictionaryObject", b =>
+                {
+                    b.HasOne("DataDictionary.Domain.Catalogues.DataDomain", null)
+                        .WithMany()
+                        .HasForeignKey("DomainId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("DataDictionary.Domain.Dictionary.DictionaryObjectRevision", b =>
+                {
+                    b.HasOne("DataDictionary.Domain.Catalogues.Platform", null)
+                        .WithMany()
+                        .HasForeignKey("GoldenRecordPlatformId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DataDictionary.Domain.Dictionary.DictionaryObject", null)
+                        .WithMany("Revisions")
+                        .HasForeignKey("ObjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DataDictionary.Domain.Catalogues.RetentionSchedule", null)
+                        .WithMany()
+                        .HasForeignKey("RetentionScheduleId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("DataDictionary.Domain.Dictionary.ObjectOwnership", b =>
+                {
+                    b.HasOne("DataDictionary.Domain.Dictionary.DictionaryObject", null)
+                        .WithMany("Owners")
+                        .HasForeignKey("ObjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("DataDictionary.Domain.Dictionary.DictionaryObject", b =>
+                {
+                    b.Navigation("Owners");
+
+                    b.Navigation("Revisions");
                 });
 #pragma warning restore 612, 618
         }
