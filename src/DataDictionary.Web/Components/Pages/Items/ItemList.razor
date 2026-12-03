@@ -1,0 +1,159 @@
+@page "/items"
+@using DataDictionary.Application.Catalogues
+@using DataDictionary.Application.Items
+@inject ItemService Service
+@inject ISnackbar Snackbar
+
+<PageTitle>Fields</PageTitle>
+<MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">Dictionary fields</MudText>
+
+@if (!Service.CanRead)
+{
+    <AccessDenied />
+}
+else
+{
+    <MudStack Row="true" Class="mb-2" AlignItems="AlignItems.Center">
+        <MudSelect T="Guid?" Value="_objectId" ValueChanged="OnObjectChangedAsync" Label="Object" Clearable="true" Dense="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width: 220px;">
+            @foreach (var option in _lookups.Objects)
+            {
+                <MudSelectItem T="Guid?" Value="@option.Id">@option.Name</MudSelectItem>
+            }
+        </MudSelect>
+        <MudTextField T="string" Label="Search name or label" Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true"
+                      DebounceInterval="300" OnDebounceIntervalElapsed="OnSearchAsync" Clearable="true" />
+        @if (Service.CanWrite)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="@(_objectId is { } o ? $"/items/new?objectId={o}" : "/items/new")" id="new-item">New field</MudButton>
+            <MudSwitch T="bool" Value="_showDeleted" ValueChanged="OnShowDeletedAsync" Label="Show deleted" Color="Color.Primary" />
+        }
+    </MudStack>
+
+    <div id="grid-status" role="status" data-total="@_total">@_total matching fields</div>
+
+    <MudDataGrid T="ItemSummary" @ref="_grid" ServerData="LoadAsync" Dense="true" Hover="true"
+                 SortMode="SortMode.Single" Filterable="false" Elevation="0">
+        <Columns>
+            <PropertyColumn Property="x => x.FieldName" Title="Field">
+                <CellTemplate>
+                    @if (context.Item.IsDeleted)
+                    {
+                        <span>@context.Item.FieldName (deleted)</span>
+                    }
+                    else
+                    {
+                        <MudLink Href="@($"/items/{context.Item.Id}")">@context.Item.FieldName</MudLink>
+                    }
+                </CellTemplate>
+            </PropertyColumn>
+            <PropertyColumn Property="x => x.ObjectName" Title="Object" />
+            <PropertyColumn Property="x => x.FieldLabel" Title="Label" />
+            <PropertyColumn Property="x => x.DataTypeName" Title="Data type" Sortable="false" />
+            <PropertyColumn Property="x => x.ClassificationName" Title="Classification" Sortable="false" />
+            <PropertyColumn Property="x => x.Requirement" Title="Requirement" />
+            <PropertyColumn Property="x => x.ContainsPii" Title="PII">
+                <CellTemplate>
+                    @if (context.Item.IsSpecialCategory)
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="Color.Warning">Special category</MudChip>
+                    }
+                    else if (context.Item.ContainsPii)
+                    {
+                        <MudChip T="string" Size="Size.Small">PII</MudChip>
+                    }
+                </CellTemplate>
+            </PropertyColumn>
+            <PropertyColumn Property="x => x.RevisionState" Title="State" />
+            @if (Service.CanWrite)
+            {
+                <TemplateColumn T="ItemSummary" Title="Actions" Sortable="false">
+                    <CellTemplate>
+                        @if (context.Item.IsDeleted)
+                        {
+                            <MudButton Size="Size.Small" OnClick="() => RestoreAsync(context.Item)" aria-label="@($"Restore {context.Item.FieldName}")">Restore</MudButton>
+                        }
+                    </CellTemplate>
+                </TemplateColumn>
+            }
+        </Columns>
+        <PagerContent>
+            <MudDataGridPager T="ItemSummary" PageSizeOptions="new[] { 10, 25, 50, 100 }" />
+        </PagerContent>
+    </MudDataGrid>
+}
+
+@code {
+    private MudDataGrid<ItemSummary>? _grid;
+    private ItemLookups _lookups = new();
+    private Guid? _objectId;
+    private string? _search;
+    private bool _showDeleted;
+    private int _total;
+
+    [SupplyParameterFromQuery(Name = "objectId")]
+    public Guid? ObjectIdFromQuery { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Service.CanRead)
+        {
+            _lookups = await Service.LookupsAsync();
+        }
+    }
+
+    protected override void OnParametersSet() => _objectId = ObjectIdFromQuery;
+
+    private async Task<GridData<ItemSummary>> LoadAsync(GridState<ItemSummary> state)
+    {
+        var sort = state.SortDefinitions.FirstOrDefault();
+        var result = await Service.ListAsync(
+            new ItemQuery(_objectId, new PagedQuery(_search, sort?.SortBy, sort?.Descending ?? false, state.Page * state.PageSize, state.PageSize)), _showDeleted);
+        _total = result.Total;
+        return new GridData<ItemSummary> { TotalItems = result.Total, Items = result.Items };
+    }
+
+    private async Task OnObjectChangedAsync(Guid? value)
+    {
+        _objectId = value;
+        await ReloadAsync();
+    }
+
+    private async Task OnSearchAsync(string value)
+    {
+        _search = value;
+        await ReloadAsync();
+    }
+
+    private async Task OnShowDeletedAsync(bool value)
+    {
+        _showDeleted = value;
+        await ReloadAsync();
+    }
+
+    private async Task RestoreAsync(ItemSummary item)
+    {
+        try
+        {
+            await Service.RestoreAsync(item.Id);
+            Snackbar.Add($"Restored {item.FieldName}.", Severity.Success);
+        }
+        catch (BusinessRuleException ex)
+        {
+            Snackbar.Add($"{ex.RuleId}: {ex.Message}", Severity.Error);
+        }
+        catch (NotFoundException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        if (_grid is not null)
+        {
+            await _grid.ReloadServerData();
+        }
+    }
+}

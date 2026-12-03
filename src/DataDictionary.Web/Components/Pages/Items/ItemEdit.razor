@@ -1,0 +1,398 @@
+@page "/items/new"
+@page "/items/{Id:guid}"
+@using DataDictionary.Application.Catalogues
+@using DataDictionary.Application.Items
+@inject ItemService Service
+@inject NavigationManager Navigation
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+
+<PageTitle>@(_model.Id == Guid.Empty ? "New field" : _model.FieldName)</PageTitle>
+
+@if (!Service.CanRead)
+{
+    <AccessDenied />
+}
+else if (_notFound)
+{
+    <MudAlert Severity="Severity.Warning" role="alert">This field does not exist, or you cannot see it.</MudAlert>
+    <MudLink Href="/items">Back to fields</MudLink>
+}
+else if (_loaded)
+{
+    var v = _model.Visibility ?? new ItemVisibility(true, true, true, false, false, false, false, false, false);
+    var ro = !_model.IsEditable;
+
+    <MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">@(_model.Id == Guid.Empty ? "New field" : $"{_model.ObjectName}.{_model.FieldName}")</MudText>
+
+    @if (_model.Id != Guid.Empty)
+    {
+        <MudStack Row="true" Class="mb-3">
+            <MudChip T="string" Size="Size.Small" id="revision-state">Revision @_model.RevisionNumber: @_model.RevisionState</MudChip>
+            <MudChip T="string" Size="Size.Small">@_model.LifecycleStatus</MudChip>
+            @if (_model.SpecialCategory != "None")
+            {
+                <MudChip T="string" Size="Size.Small" Color="Color.Warning" id="special-category-flag">Special category</MudChip>
+            }
+        </MudStack>
+        @if (ro)
+        {
+            <MudAlert Severity="Severity.Info" Class="mb-3">This revision cannot be edited here. Approved content changes through a new Draft revision.</MudAlert>
+        }
+    }
+
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-3" role="alert" id="item-error">
+            @if (_ruleId is not null)
+            {
+                <strong>@_ruleId</strong>
+                <span> </span>
+            }
+            @_error
+        </MudAlert>
+    }
+
+    @if (_model.ApprovalBlockers.Count > 0)
+    {
+        <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3" id="approval-blockers">
+            Before this field can be proposed or approved: @string.Join(" ", _model.ApprovalBlockers)
+        </MudAlert>
+    }
+
+    <MudPaper Class="pa-4 mb-3" Elevation="0" Outlined="true">
+        <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-2">Identity</MudText>
+        <MudSelect T="Guid" @bind-Value="_model.ObjectId" @bind-Value:after="@(() => RefreshAsync())" Label="Object" Required="true" ReadOnly="@(ro || _model.Id != Guid.Empty)" Class="mb-2">
+            @foreach (var option in _lookups.Objects)
+            {
+                <MudSelectItem T="Guid" Value="@option.Id">@option.Name</MudSelectItem>
+            }
+        </MudSelect>
+        <MudTextField @bind-Value="_model.FieldName" Label="Field name (technical)" Required="true" MaxLength="128" ReadOnly="@ro" Class="mb-2" />
+        <IssueText Issues="_model.Issues" Field="FieldName" />
+        <MudTextField @bind-Value="_model.FieldLabel" @bind-Value:after="@(() => RefreshAsync())" Label="Field label" Required="true" MaxLength="200" ReadOnly="@ro" Class="mb-2" />
+        <IssueText Issues="_model.Issues" Field="FieldLabel" />
+        <MudTextField @bind-Value="_model.CanonicalName" @bind-Value:after="@(() => RefreshAsync())" Label="Canonical name (semantic)" MaxLength="256" ReadOnly="@ro" Class="mb-2" />
+        <MudSelect T="Guid?" @bind-Value="_model.GlossaryTermId" @bind-Value:after="@(() => RefreshAsync())" Label="Glossary term" Clearable="true" ReadOnly="@ro" Class="mb-2">
+            @foreach (var option in _lookups.GlossaryTerms)
+            {
+                <MudSelectItem T="Guid?" Value="@option.Id">@option.Name</MudSelectItem>
+            }
+        </MudSelect>
+        <IssueText Issues="_model.Issues" Field="GlossaryTermId" />
+        <MudTextField @bind-Value="_model.FieldDescription" Label="Description" Lines="3" ReadOnly="@ro" Class="mb-2" />
+        <MudTextField @bind-Value="_model.ObjectTabOrSection" Label="Tab or section within forms" MaxLength="200" ReadOnly="@ro" Class="mb-2" />
+    </MudPaper>
+
+    <MudPaper Class="pa-4 mb-3" Elevation="0" Outlined="true">
+        <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-2">Data type and size</MudText>
+        <MudSelect T="Guid?" @bind-Value="_model.DataTypeId" @bind-Value:after="@(() => RefreshAsync())" Label="Data type" Clearable="true" ReadOnly="@ro" Class="mb-2">
+            @foreach (var option in _lookups.DataTypes)
+            {
+                <MudSelectItem T="Guid?" Value="@option.Id">@(option.PlatformName is null ? option.Name : $"{option.Name} ({option.PlatformName})")</MudSelectItem>
+            }
+        </MudSelect>
+        <IssueText Issues="_model.Issues" Field="DataTypeId" />
+        @if (_model.DataTypeId is null)
+        {
+            <MudTextField @bind-Value="_model.UnmappedTypeText" @bind-Value:after="@(() => RefreshAsync())" Label="Original type text (unmapped)" MaxLength="200" ReadOnly="@ro" Class="mb-2" />
+            <IssueText Issues="_model.Issues" Field="UnmappedTypeText" />
+        }
+        <MudTextField @bind-Value="_model.IsoDefinitionFieldType" Label="ISO definition field type" MaxLength="200" ReadOnly="@ro" Class="mb-2" />
+        @if (v.ShowLength)
+        {
+            <MudNumericField T="int?" @bind-Value="_model.FieldLength" @bind-Value:after="@(() => RefreshAsync())" Label="Length" Min="1" ReadOnly="@ro" Class="mb-2" />
+            <IssueText Issues="_model.Issues" Field="FieldLength" />
+        }
+        @if (v.ShowPrecisionScale)
+        {
+            <MudNumericField T="int?" @bind-Value="_model.Precision" @bind-Value:after="@(() => RefreshAsync())" Label="Precision (total digits)" Min="1" Max="38" ReadOnly="@ro" Class="mb-2" />
+            <IssueText Issues="_model.Issues" Field="Precision" />
+            <MudNumericField T="int?" @bind-Value="_model.DecimalSpaces" @bind-Value:after="@(() => RefreshAsync())" Label="Decimal places (scale)" Min="0" ReadOnly="@ro" Class="mb-2" />
+            <IssueText Issues="_model.Issues" Field="DecimalSpaces" />
+        }
+        @if (v.ShowNumericSettings)
+        {
+            <MudTextField @bind-Value="_model.MinValue" @bind-Value:after="@(() => RefreshAsync())" Label="Minimum value" ReadOnly="@ro" Class="mb-2" />
+            <IssueText Issues="_model.Issues" Field="MinValue" />
+            <MudTextField @bind-Value="_model.MaxValue" @bind-Value:after="@(() => RefreshAsync())" Label="Maximum value" ReadOnly="@ro" Class="mb-2" />
+            <IssueText Issues="_model.Issues" Field="MaxValue" />
+            <MudTextField @bind-Value="_model.UnitOfMeasure" @bind-Value:after="@(() => RefreshAsync())" Label="Unit of measure" MaxLength="50" ReadOnly="@ro" Class="mb-2" />
+        }
+        <MudTextField @bind-Value="_model.DefaultValue" @bind-Value:after="@(() => RefreshAsync())" Label="Default value" ReadOnly="@ro" Class="mb-2" />
+        <IssueText Issues="_model.Issues" Field="DefaultValue" />
+        <MudTextField @bind-Value="_model.DefaultFormatting" Label="Default formatting" MaxLength="200" ReadOnly="@ro" Class="mb-2" />
+        <MudTextField @bind-Value="_model.CalculationOrFormula" Label="Calculation or formula" Lines="2" ReadOnly="@ro" Class="mb-2" />
+    </MudPaper>
+
+    <MudPaper Class="pa-4 mb-3" Elevation="0" Outlined="true">
+        <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-2">Requirement and constraints</MudText>
+        <MudSelect T="string" @bind-Value="_model.Requirement" @bind-Value:after="@(() => RefreshAsync())" Label="Requirement" ReadOnly="@ro" Class="mb-2">
+            @foreach (var option in Requirements)
+            {
+                <MudSelectItem T="string" Value="@option">@option</MudSelectItem>
+            }
+        </MudSelect>
+        <MudCheckBox T="bool" @bind-Value="_model.IsNullable" @bind-Value:after="@(() => RefreshAsync())" Label="Nullable" Disabled="@(ro || v.NullableIsFixed)" />
+        <MudNumericField T="int" @bind-Value="_model.MinOccurs" @bind-Value:after="@(() => RefreshAsync())" Label="Minimum occurrences" Min="0" ReadOnly="@(ro || v.MinOccursIsFixed)" Class="mb-2" />
+        <IssueText Issues="_model.Issues" Field="MinOccurs" />
+        <MudNumericField T="int?" @bind-Value="_model.MaxOccurs" @bind-Value:after="@(() => RefreshAsync())" Label="Maximum occurrences (empty = unbounded)" Min="1" ReadOnly="@ro" Class="mb-2" />
+        <IssueText Issues="_model.Issues" Field="MaxOccurs" />
+        <MudCheckBox T="bool" @bind-Value="_model.IsUnique" Label="Unique" Disabled="@ro" />
+        <MudCheckBox T="bool" @bind-Value="_model.IsKey" Label="Key attribute" Disabled="@ro" />
+        <MudCheckBox T="bool" @bind-Value="_model.IsCriticalDataElement" Label="Critical data element" Disabled="@ro" />
+        <MudCheckBox T="bool" @bind-Value="_model.ExternalIdentifier" @bind-Value:after="@(() => RefreshAsync())" Label="External identifier" Disabled="@ro" />
+        @if (v.ShowExternalIdUnique)
+        {
+            <MudCheckBox T="bool" @bind-Value="_model.ExternalIdUnique" Label="External identifier is unique" Disabled="@ro" />
+        }
+    </MudPaper>
+
+    <MudPaper Class="pa-4 mb-3" Elevation="0" Outlined="true">
+        <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-2">Validation guidance</MudText>
+        <MudTextField @bind-Value="_model.Pattern" @bind-Value:after="@(() => RefreshAsync())" Label="Validation pattern" ReadOnly="@ro" Class="mb-2" />
+        <IssueText Issues="_model.Issues" Field="Pattern" />
+        <MudSelect T="string" @bind-Value="_model.PatternDialect" @bind-Value:after="@(() => RefreshAsync())" Label="Pattern dialect" ReadOnly="@ro" Class="mb-2">
+            @foreach (var option in Dialects)
+            {
+                <MudSelectItem T="string" Value="@option">@option</MudSelectItem>
+            }
+        </MudSelect>
+        <MudTextField @bind-Value="_model.ExampleValue" @bind-Value:after="@(() => RefreshAsync())" Label="Example value" MaxLength="500" ReadOnly="@ro" Class="mb-2" />
+        <IssueText Issues="_model.Issues" Field="ExampleValue" />
+        <MudTextField @bind-Value="_model.ApplicationHelpDescription" Label="Application help text" Lines="2" ReadOnly="@ro" Class="mb-2" />
+        <MudTextField @bind-Value="_model.BusinessPurpose" Label="Business purpose" Lines="2" ReadOnly="@ro" Class="mb-2" />
+        <MudTextField @bind-Value="_model.DataDependency" Label="Data dependency" Lines="2" ReadOnly="@ro" Class="mb-2" />
+    </MudPaper>
+
+    <MudPaper Class="pa-4 mb-3" Elevation="0" Outlined="true">
+        <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-2">Privacy and security</MudText>
+        <MudSelect T="Guid?" @bind-Value="_model.ClassificationId" @bind-Value:after="@(() => RefreshAsync())" Label="Classification" Clearable="true" ReadOnly="@ro" Class="mb-2">
+            @foreach (var option in _lookups.ClassificationLevels)
+            {
+                <MudSelectItem T="Guid?" Value="@option.Id">@option.Name</MudSelectItem>
+            }
+        </MudSelect>
+        <IssueText Issues="_model.Issues" Field="ClassificationId" />
+        <MudSelect T="string" @bind-Value="_model.ProtectionTreatment" @bind-Value:after="@(() => RefreshAsync())" Label="Protection treatment" ReadOnly="@ro" Class="mb-2">
+            @foreach (var option in Treatments)
+            {
+                <MudSelectItem T="string" Value="@option">@option</MudSelectItem>
+            }
+        </MudSelect>
+        <MudCheckBox T="bool" @bind-Value="_model.ContainsPii" @bind-Value:after="@(() => RefreshAsync(nameof(ItemDetail.ContainsPii)))" Label="Contains PII (personal data)" Disabled="@ro" />
+        @if (v.ShowPiiDetails)
+        {
+            <MudSelect T="string" @bind-Value="_model.PiiCategory" @bind-Value:after="@(() => RefreshAsync())" Label="PII category" ReadOnly="@ro" Class="mb-2">
+                @foreach (var option in PiiCategories)
+                {
+                    <MudSelectItem T="string" Value="@option">@option</MudSelectItem>
+                }
+            </MudSelect>
+            <IssueText Issues="_model.Issues" Field="PiiCategory" />
+            <MudSelect T="string" @bind-Value="_model.SpecialCategory" @bind-Value:after="@(() => RefreshAsync())" Label="Special category" ReadOnly="@ro" Class="mb-2">
+                @foreach (var option in SpecialCategories)
+                {
+                    <MudSelectItem T="string" Value="@option">@option</MudSelectItem>
+                }
+            </MudSelect>
+        }
+        @if (v.ShowSpecialCategoryApproval)
+        {
+            <MudTextField @bind-Value="_model.SpecialCategoryApprovalRef" @bind-Value:after="@(() => RefreshAsync())" Label="Privacy approval reference" MaxLength="100" ReadOnly="@ro" Class="mb-2" />
+            <IssueText Issues="_model.Issues" Field="SpecialCategoryApprovalRef" />
+        }
+        @if (v.ShowMaskingRule)
+        {
+            <MudTextField @bind-Value="_model.MaskingRule" @bind-Value:after="@(() => RefreshAsync())" Label="Masking or protection rule" MaxLength="200" ReadOnly="@ro" Class="mb-2" />
+            <IssueText Issues="_model.Issues" Field="MaskingRule" />
+        }
+        <MudSelect T="Guid?" @bind-Value="_model.RetentionScheduleId" @bind-Value:after="@(() => RefreshAsync())" Label="Retention schedule" Clearable="true" ReadOnly="@ro" Class="mb-2">
+            @foreach (var option in _lookups.RetentionSchedules)
+            {
+                <MudSelectItem T="Guid?" Value="@option.Id">@option.Name</MudSelectItem>
+            }
+        </MudSelect>
+        <IssueText Issues="_model.Issues" Field="RetentionScheduleId" />
+        <MudNumericField T="int?" @bind-Value="_model.ReviewFrequencyMonths" @bind-Value:after="@(() => RefreshAsync())" Label="Review frequency (months, 1 to 60)" Min="1" Max="60" ReadOnly="@ro" Class="mb-2" />
+        <IssueText Issues="_model.Issues" Field="ReviewFrequencyMonths" />
+    </MudPaper>
+
+    <MudPaper Class="pa-4 mb-3" Elevation="0" Outlined="true">
+        <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-2">Governance</MudText>
+        <MudTextField @bind-Value="_model.VersionLabel" Label="Version label" MaxLength="50" ReadOnly="@ro" Class="mb-2" />
+        <MudDatePicker Date="@_effectiveFrom" DateChanged="OnEffectiveFromChanged" Label="Effective from" ReadOnly="@ro" Class="mb-2" />
+    </MudPaper>
+
+    <MudStack Row="true" Class="mb-6">
+        @if (_model.IsEditable)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="_busy" id="save-item">Save</MudButton>
+        }
+        @if (_model.Id != Guid.Empty && _model.CanDelete)
+        {
+            <MudButton Color="Color.Error" OnClick="DeleteAsync" Disabled="_busy">Delete</MudButton>
+        }
+        <MudButton Href="@(_model.ObjectId == Guid.Empty ? "/items" : $"/items?objectId={_model.ObjectId}")">Back to fields</MudButton>
+    </MudStack>
+}
+
+@code {
+    private static readonly string[] Requirements = ["Optional", "Mandatory", "Suppressed"];
+    private static readonly string[] Dialects = ["Ecma", "DotNet", "Sql", "Other"];
+    private static readonly string[] Treatments = ["None", "Masked", "Tokenised", "Encrypted", "Hashed"];
+    private static readonly string[] PiiCategories = ["None", "Name", "Email", "Phone", "Address", "NationalIdentifier", "Financial", "Other"];
+    private static readonly string[] SpecialCategories =
+    [
+        "None", "Health", "Biometric", "Genetic", "RacialOrEthnicOrigin", "PoliticalOpinion",
+        "ReligiousOrPhilosophicalBelief", "TradeUnionMembership", "SexLifeOrOrientation", "CriminalOffence",
+    ];
+
+    private ItemDetail _model = new();
+    private ItemLookups _lookups = new();
+    private DateTime? _effectiveFrom;
+    private bool _loaded;
+    private bool _notFound;
+    private bool _busy;
+    private string? _error;
+    private string? _ruleId;
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [SupplyParameterFromQuery(Name = "objectId")]
+    public Guid? ObjectId { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _loaded = false;
+        _notFound = false;
+        _error = null;
+        if (!Service.CanRead)
+        {
+            return;
+        }
+
+        _lookups = await Service.LookupsAsync();
+        if (Id == Guid.Empty)
+        {
+            if (!Service.CanWrite)
+            {
+                _notFound = true;
+                return;
+            }
+
+            _model = new ItemDetail { IsEditable = true, ObjectId = ObjectId ?? Guid.Empty };
+            _model = await Service.PreviewAsync(_model);
+            _model.Issues = [];
+        }
+        else
+        {
+            try
+            {
+                _model = await Service.GetAsync(Id);
+            }
+            catch (NotFoundException)
+            {
+                _notFound = true;
+                return;
+            }
+        }
+
+        _effectiveFrom = _model.EffectiveFrom?.ToDateTime(TimeOnly.MinValue);
+        _loaded = true;
+    }
+
+    private async Task OnEffectiveFromChanged(DateTime? value)
+    {
+        _effectiveFrom = value;
+        _model.EffectiveFrom = value is { } d ? DateOnly.FromDateTime(d) : null;
+        await RefreshAsync();
+    }
+
+    /// <summary>Asks the server to apply the rules to what has been typed so far: normalised values, findings and which fields apply.</summary>
+    private async Task RefreshAsync(string? changedField = null)
+    {
+        if (!_model.IsEditable || _busy)
+        {
+            return;
+        }
+
+        try
+        {
+            var preview = await Service.PreviewAsync(_model, changedField);
+            _model = preview;
+        }
+        catch (BusinessRuleException ex)
+        {
+            _ruleId = ex.RuleId;
+            _error = ex.Message;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        _error = null;
+        _ruleId = null;
+        _busy = true;
+        try
+        {
+            var wasNew = _model.Id == Guid.Empty;
+            _model = await Service.SaveAsync(_model);
+            Snackbar.Add("Saved.", Severity.Success);
+            if (wasNew)
+            {
+                Navigation.NavigateTo($"/items/{_model.Id}");
+            }
+        }
+        catch (BusinessRuleException ex)
+        {
+            _ruleId = ex.RuleId;
+            _error = ex.Message;
+        }
+        catch (ConcurrencyConflictException ex)
+        {
+            _ruleId = "Conflict";
+            _error = ex.Message;
+        }
+        catch (ForbiddenException ex)
+        {
+            _error = ex.Message;
+        }
+        catch (NotFoundException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        var confirmed = await Dialogs.ShowMessageBox($"Delete '{_model.FieldName}'?",
+            "It can be restored from the field list while 'Show deleted' is on.", yesText: "Delete", cancelText: "Cancel");
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        try
+        {
+            await Service.DeleteAsync(_model.Id, _model.RowVersion);
+            Snackbar.Add("Deleted.", Severity.Success);
+            Navigation.NavigateTo($"/items?objectId={_model.ObjectId}");
+        }
+        catch (BusinessRuleException ex)
+        {
+            _ruleId = ex.RuleId;
+            _error = ex.Message;
+        }
+        catch (ConcurrencyConflictException ex)
+        {
+            _ruleId = "Conflict";
+            _error = ex.Message;
+        }
+    }
+}

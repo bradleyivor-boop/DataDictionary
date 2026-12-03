@@ -35,10 +35,10 @@ public sealed class ItemService(IItemStore store, ICurrentUser user)
     }
 
     /// <summary>Live feedback for the form: normalised values and all findings, nothing saved.</summary>
-    public Task<ItemDetail> PreviewAsync(ItemDetail detail, CancellationToken cancellationToken = default)
+    public Task<ItemDetail> PreviewAsync(ItemDetail detail, string? changedField = null, CancellationToken cancellationToken = default)
     {
         RequireWrite();
-        return TranslateAsync(() => store.PreviewAsync(detail, cancellationToken));
+        return TranslateAsync(() => store.PreviewAsync(detail, changedField, cancellationToken));
     }
 
     public Task<ItemDetail> SaveAsync(ItemDetail detail, CancellationToken cancellationToken = default)

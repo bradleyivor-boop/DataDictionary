@@ -17,7 +17,7 @@ public class ObjectTests : PageTest
     {
         var name = $"E2E Object {Guid.NewGuid():N}"[..28];
         await SignInAsync("steward");
-        await Page.GotoAsync($"{BaseUrl}/objects/new", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await Interactive.GotoAsync(Page, $"{BaseUrl}/objects/new");
 
         await Page.GetByLabel("Name").First.FillAsync(name);
         await Page.Locator("#save-object").ClickAsync();
@@ -40,12 +40,12 @@ public class ObjectTests : PageTest
         var name = $"E2E Dup {Guid.NewGuid():N}"[..24];
         await SignInAsync("steward");
 
-        await Page.GotoAsync($"{BaseUrl}/objects/new", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await Interactive.GotoAsync(Page, $"{BaseUrl}/objects/new");
         await Page.GetByLabel("Name").First.FillAsync(name);
         await Page.Locator("#save-object").ClickAsync();
         await Expect(Page).ToHaveURLAsync(ObjectUrl);
 
-        await Page.GotoAsync($"{BaseUrl}/objects/new", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await Interactive.GotoAsync(Page, $"{BaseUrl}/objects/new");
         await Page.GetByLabel("Name").First.FillAsync(name.ToUpperInvariant());
         await Page.Locator("#save-object").ClickAsync();
 

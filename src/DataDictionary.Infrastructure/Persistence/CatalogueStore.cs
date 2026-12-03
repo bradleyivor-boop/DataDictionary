@@ -7,12 +7,31 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DataDictionary.Infrastructure.Persistence;
 
-public sealed class CatalogueStore(DataDictionaryDbContext db) : ICatalogueStore
+public sealed class CatalogueStore(DataDictionaryDbContext db, DbGate gate) : ICatalogueStore
 {
+    public CatalogueStore(DataDictionaryDbContext db) : this(db, new DbGate())
+    {
+    }
+
+    public Task<PagedResult<CatalogueEntry>> ListAsync(CatalogueKind kind, PagedQuery query, CancellationToken cancellationToken) =>
+        gate.RunAsync(() => ListAsyncCore(kind, query, cancellationToken));
+
+    public Task<CatalogueEntry?> GetAsync(CatalogueKind kind, Guid id, CancellationToken cancellationToken) =>
+        gate.RunAsync(() => GetAsyncCore(kind, id, cancellationToken));
+
+    public Task<CatalogueEntry> SaveAsync(CatalogueKind kind, CatalogueEntry entry, CancellationToken cancellationToken) =>
+        gate.RunAsync(() => SaveAsyncCore(kind, entry, cancellationToken));
+
+    public Task DeleteAsync(CatalogueKind kind, Guid id, string? rowVersion, CancellationToken cancellationToken) =>
+        gate.RunAsync(() => DeleteAsyncCore(kind, id, rowVersion, cancellationToken));
+
+    public Task<IReadOnlyList<LookupItem>> LookupAsync(CatalogueKind kind, CancellationToken cancellationToken) =>
+        gate.RunAsync(() => LookupAsyncCore(kind, cancellationToken));
+
     private const int UniqueIndexViolation = 2601;
     private const int UniqueConstraintViolation = 2627;
 
-    public async Task<PagedResult<CatalogueEntry>> ListAsync(CatalogueKind kind, PagedQuery query, CancellationToken cancellationToken)
+    private async Task<PagedResult<CatalogueEntry>> ListAsyncCore(CatalogueKind kind, PagedQuery query, CancellationToken cancellationToken)
     {
         var search = query.Search?.Trim();
         var parents = await ParentNamesAsync(kind, cancellationToken);
@@ -42,7 +61,7 @@ public sealed class CatalogueStore(DataDictionaryDbContext db) : ICatalogueStore
         }
     }
 
-    public async Task<CatalogueEntry?> GetAsync(CatalogueKind kind, Guid id, CancellationToken cancellationToken)
+    private async Task<CatalogueEntry?> GetAsyncCore(CatalogueKind kind, Guid id, CancellationToken cancellationToken)
     {
         var parents = await ParentNamesAsync(kind, cancellationToken);
         return kind switch
@@ -57,7 +76,7 @@ public sealed class CatalogueStore(DataDictionaryDbContext db) : ICatalogueStore
         };
     }
 
-    public async Task<CatalogueEntry> SaveAsync(CatalogueKind kind, CatalogueEntry entry, CancellationToken cancellationToken)
+    private async Task<CatalogueEntry> SaveAsyncCore(CatalogueKind kind, CatalogueEntry entry, CancellationToken cancellationToken)
     {
         db.ChangeTracker.Clear(); // a previous rule failure may have left a half-edited entity tracked
         var isNew = entry.Id == Guid.Empty;
@@ -167,10 +186,10 @@ public sealed class CatalogueStore(DataDictionaryDbContext db) : ICatalogueStore
         }
 
         await SaveChangesAsync(kind, cancellationToken);
-        return (await GetAsync(kind, saved.Id, cancellationToken))!;
+        return (await GetAsyncCore(kind, saved.Id, cancellationToken))!;
     }
 
-    public async Task DeleteAsync(CatalogueKind kind, Guid id, string? rowVersion, CancellationToken cancellationToken)
+    private async Task DeleteAsyncCore(CatalogueKind kind, Guid id, string? rowVersion, CancellationToken cancellationToken)
     {
         db.ChangeTracker.Clear();
         var (entity, name, usage) = await FindForDeleteAsync(kind, id, cancellationToken);
@@ -188,7 +207,7 @@ public sealed class CatalogueStore(DataDictionaryDbContext db) : ICatalogueStore
         await SaveChangesAsync(kind, cancellationToken);
     }
 
-    public async Task<IReadOnlyList<LookupItem>> LookupAsync(CatalogueKind kind, CancellationToken cancellationToken) => kind switch
+    private async Task<IReadOnlyList<LookupItem>> LookupAsyncCore(CatalogueKind kind, CancellationToken cancellationToken) => kind switch
     {
         CatalogueKind.DataType => await db.Platforms.AsNoTracking().OrderBy(p => p.Name).Select(p => new LookupItem(p.Id, p.Name)).ToListAsync(cancellationToken),
         CatalogueKind.Domain => await db.DataDomains.AsNoTracking().OrderBy(d => d.Name).Select(d => new LookupItem(d.Id, d.Name)).ToListAsync(cancellationToken),

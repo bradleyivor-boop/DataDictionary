@@ -9,8 +9,33 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DataDictionary.Infrastructure.Persistence;
 
-public sealed class ItemStore(DataDictionaryDbContext db, IClock clock) : IItemStore
+public sealed class ItemStore(DataDictionaryDbContext db, IClock clock, DbGate gate) : IItemStore
 {
+    public ItemStore(DataDictionaryDbContext db, IClock clock) : this(db, clock, new DbGate())
+    {
+    }
+
+    public Task<PagedResult<ItemSummary>> ListAsync(ItemQuery query, bool includeUnapproved, bool includeDeleted, CancellationToken cancellationToken) =>
+        gate.RunAsync(() => ListAsyncCore(query, includeUnapproved, includeDeleted, cancellationToken));
+
+    public Task<ItemDetail?> GetAsync(Guid id, bool includeUnapproved, CancellationToken cancellationToken) =>
+        gate.RunAsync(() => GetAsyncCore(id, includeUnapproved, cancellationToken));
+
+    public Task<ItemDetail> PreviewAsync(ItemDetail detail, string? changedField, CancellationToken cancellationToken) =>
+        gate.RunAsync(() => PreviewAsyncCore(detail, changedField, cancellationToken));
+
+    public Task<ItemDetail> SaveAsync(ItemDetail detail, CancellationToken cancellationToken) =>
+        gate.RunAsync(() => SaveAsyncCore(detail, cancellationToken));
+
+    public Task DeleteAsync(Guid id, string? rowVersion, CancellationToken cancellationToken) =>
+        gate.RunAsync(() => DeleteAsyncCore(id, rowVersion, cancellationToken));
+
+    public Task<ItemDetail> RestoreAsync(Guid id, CancellationToken cancellationToken) =>
+        gate.RunAsync(() => RestoreAsyncCore(id, cancellationToken));
+
+    public Task<ItemLookups> LookupsAsync(CancellationToken cancellationToken) =>
+        gate.RunAsync(() => LookupsAsyncCore(cancellationToken));
+
     private const int UniqueIndexViolation = 2601;
     private const int UniqueConstraintViolation = 2627;
 
@@ -55,7 +80,7 @@ public sealed class ItemStore(DataDictionaryDbContext db, IClock clock) : IItemS
         public string? ClassificationName { get; init; }
     }
 
-    public async Task<PagedResult<ItemSummary>> ListAsync(ItemQuery query, bool includeUnapproved, bool includeDeleted, CancellationToken cancellationToken)
+    private async Task<PagedResult<ItemSummary>> ListAsyncCore(ItemQuery query, bool includeUnapproved, bool includeDeleted, CancellationToken cancellationToken)
     {
         var items = includeDeleted ? db.DictionaryItems.IgnoreQueryFilters() : db.DictionaryItems;
         var source = items.AsNoTracking()
@@ -110,7 +135,7 @@ public sealed class ItemStore(DataDictionaryDbContext db, IClock clock) : IItemS
             r.Revision?.State.ToString() ?? "", r.LifecycleStatus.ToString(), r.IsDeleted)).ToList(), total);
     }
 
-    public async Task<ItemDetail?> GetAsync(Guid id, bool includeUnapproved, CancellationToken cancellationToken)
+    private async Task<ItemDetail?> GetAsyncCore(Guid id, bool includeUnapproved, CancellationToken cancellationToken)
     {
         var item = await db.DictionaryItems.AsNoTracking().Include(i => i.Revisions).FirstOrDefaultAsync(i => i.Id == id, cancellationToken);
         if (item is null)
@@ -122,9 +147,14 @@ public sealed class ItemStore(DataDictionaryDbContext db, IClock clock) : IItemS
         return revision is null ? null : await ToDetailAsync(item, revision, cancellationToken);
     }
 
-    public async Task<ItemDetail> PreviewAsync(ItemDetail detail, CancellationToken cancellationToken)
+    private async Task<ItemDetail> PreviewAsyncCore(ItemDetail detail, string? changedField, CancellationToken cancellationToken)
     {
         var content = ItemMapping.ToContent(detail);
+        if (changedField == nameof(ItemDetail.ContainsPii))
+        {
+            content = ItemRules.WithContainsPii(content, detail.ContainsPii);
+        }
+
         content = await InheritRetentionIfNewAsync(detail, content, cancellationToken);
         var context = await BuildContextAsync(content, cancellationToken);
         var evaluation = ItemRules.Evaluate(content, context);
@@ -136,7 +166,7 @@ public sealed class ItemStore(DataDictionaryDbContext db, IClock clock) : IItemS
         return copy;
     }
 
-    public async Task<ItemDetail> SaveAsync(ItemDetail detail, CancellationToken cancellationToken)
+    private async Task<ItemDetail> SaveAsyncCore(ItemDetail detail, CancellationToken cancellationToken)
     {
         db.ChangeTracker.Clear();
         if (!await db.DictionaryObjects.AnyAsync(o => o.Id == detail.ObjectId, cancellationToken))
@@ -171,10 +201,10 @@ public sealed class ItemStore(DataDictionaryDbContext db, IClock clock) : IItemS
         }
 
         await SaveChangesAsync("R-ITEM-02", cancellationToken);
-        return (await GetAsync(item.Id, includeUnapproved: true, cancellationToken))!;
+        return (await GetAsyncCore(item.Id, includeUnapproved: true, cancellationToken))!;
     }
 
-    public async Task DeleteAsync(Guid id, string? rowVersion, CancellationToken cancellationToken)
+    private async Task DeleteAsyncCore(Guid id, string? rowVersion, CancellationToken cancellationToken)
     {
         db.ChangeTracker.Clear();
         var item = await LoadAsync(id, rowVersion, cancellationToken);
@@ -182,7 +212,7 @@ public sealed class ItemStore(DataDictionaryDbContext db, IClock clock) : IItemS
         await SaveChangesAsync("R-ITEM-02", cancellationToken);
     }
 
-    public async Task<ItemDetail> RestoreAsync(Guid id, CancellationToken cancellationToken)
+    private async Task<ItemDetail> RestoreAsyncCore(Guid id, CancellationToken cancellationToken)
     {
         db.ChangeTracker.Clear();
         var item = await db.DictionaryItems.IgnoreQueryFilters().Include(i => i.Revisions)
@@ -194,10 +224,10 @@ public sealed class ItemStore(DataDictionaryDbContext db, IClock clock) : IItemS
 
         item.RestoreWithChildren();
         await SaveChangesAsync("R-ITEM-02", cancellationToken);
-        return (await GetAsync(id, includeUnapproved: true, cancellationToken))!;
+        return (await GetAsyncCore(id, includeUnapproved: true, cancellationToken))!;
     }
 
-    public async Task<ItemLookups> LookupsAsync(CancellationToken cancellationToken)
+    private async Task<ItemLookups> LookupsAsyncCore(CancellationToken cancellationToken)
     {
         var platforms = await db.Platforms.AsNoTracking().ToDictionaryAsync(p => p.Id, p => p.Name, cancellationToken);
         var types = await db.DataTypes.AsNoTracking().Where(t => t.IsActive).OrderBy(t => t.Name).ToListAsync(cancellationToken);

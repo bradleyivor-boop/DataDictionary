@@ -190,7 +190,7 @@ public class ItemStoreTests(LocalDbFixture fixture) : IAsyncLifetime
         detail.Precision = 50;
         detail.SpecialCategory = "Health";
 
-        var preview = await WithStoreAsync(s => s.PreviewAsync(detail, CancellationToken.None));
+        var preview = await WithStoreAsync(s => s.PreviewAsync(detail, null, CancellationToken.None));
 
         preview.IsNullable.ShouldBeFalse();
         preview.MinOccurs.ShouldBe(1);
@@ -201,6 +201,27 @@ public class ItemStoreTests(LocalDbFixture fixture) : IAsyncLifetime
 
         await using var db = fixture.CreateContext();
         (await db.DictionaryItems.CountAsync()).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task CT_ITEM_02_Switching_Contains_PII_off_clears_the_categories_in_the_preview()
+    {
+        var detail = New();
+        detail.ContainsPii = false;
+        detail.PiiCategory = "Email";
+        detail.SpecialCategory = "Health";
+        detail.SpecialCategoryApprovalRef = "P-1";
+
+        var preview = await WithStoreAsync(s => s.PreviewAsync(detail, nameof(ItemDetail.ContainsPii), CancellationToken.None));
+
+        preview.PiiCategory.ShouldBe("None");
+        preview.SpecialCategory.ShouldBe("None");
+        preview.SpecialCategoryApprovalRef.ShouldBeNull();
+        preview.Issues.ShouldBeEmpty();
+
+        var untouched = await WithStoreAsync(s => s.PreviewAsync(detail, null, CancellationToken.None));
+        untouched.ContainsPii.ShouldBeTrue();
+        untouched.SpecialCategory.ShouldBe("Health");
     }
 
     [Fact]

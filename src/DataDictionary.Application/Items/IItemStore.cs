@@ -10,7 +10,8 @@ public interface IItemStore
     Task<ItemDetail?> GetAsync(Guid id, bool includeUnapproved, CancellationToken cancellationToken);
 
     /// <summary>Applies the rules to the content without saving: returns it normalised (requirement matrix, PII clearing) with every finding.</summary>
-    Task<ItemDetail> PreviewAsync(ItemDetail detail, CancellationToken cancellationToken);
+    /// <param name="changedField">The field the user just changed, if any: switching Contains PII off clears its categories (R-ITEM-07).</param>
+    Task<ItemDetail> PreviewAsync(ItemDetail detail, string? changedField, CancellationToken cancellationToken);
 
     /// <summary>Creates (Id empty) or updates. Throws RuleViolationException for the first broken rule, ConcurrencyConflictException for a stale RowVersion.</summary>
     Task<ItemDetail> SaveAsync(ItemDetail detail, CancellationToken cancellationToken);

@@ -99,6 +99,13 @@ else if (_loaded)
 
     @if (_model.Id != Guid.Empty)
     {
+        <MudStack Row="true" Class="mb-3">
+            <MudButton Variant="Variant.Outlined" Href="@($"/items?objectId={_model.Id}")" id="object-fields">Fields of this object</MudButton>
+            @if (Service.CanWrite)
+            {
+                <MudButton Variant="Variant.Outlined" Href="@($"/items/new?objectId={_model.Id}")">Add a field</MudButton>
+            }
+        </MudStack>
         <MudText Typo="Typo.h5" HtmlTag="h2" Class="mb-2">Ownership</MudText>
         @if (_model.Owners.Count == 0)
         {

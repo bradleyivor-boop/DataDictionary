@@ -1,0 +1,16 @@
+@using DataDictionary.Application.Items
+
+@foreach (var issue in Issues.Where(i => i.Field == Field))
+{
+    <div class="@(issue.IsWarning ? "mud-warning-text" : "mud-error-text") mud-typography-caption mb-2" role="@(issue.IsWarning ? "status" : "alert")" data-rule="@issue.RuleId">
+        <strong>@issue.RuleId</strong> @issue.Message
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ItemIssue> Issues { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public string Field { get; set; } = "";
+}

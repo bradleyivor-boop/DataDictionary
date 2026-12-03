@@ -37,7 +37,7 @@ public class ItemServiceTests
             return Task.FromResult<ItemDetail?>(new ItemDetail { Id = id, IsEditable = true, CanDelete = true });
         }
 
-        public Task<ItemDetail> PreviewAsync(ItemDetail detail, CancellationToken cancellationToken)
+        public Task<ItemDetail> PreviewAsync(ItemDetail detail, string? changedField, CancellationToken cancellationToken)
         {
             Calls++;
             return Task.FromResult(detail);

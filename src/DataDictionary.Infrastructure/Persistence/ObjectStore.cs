@@ -8,8 +8,36 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DataDictionary.Infrastructure.Persistence;
 
-public sealed class ObjectStore(DataDictionaryDbContext db) : IObjectStore
+public sealed class ObjectStore(DataDictionaryDbContext db, DbGate gate) : IObjectStore
 {
+    public ObjectStore(DataDictionaryDbContext db) : this(db, new DbGate())
+    {
+    }
+
+    public Task<PagedResult<ObjectSummary>> ListAsync(PagedQuery query, bool includeUnapproved, bool includeDeleted, CancellationToken cancellationToken) =>
+        gate.RunAsync(() => ListAsyncCore(query, includeUnapproved, includeDeleted, cancellationToken));
+
+    public Task<ObjectDetail?> GetAsync(Guid id, bool includeUnapproved, CancellationToken cancellationToken) =>
+        gate.RunAsync(() => GetAsyncCore(id, includeUnapproved, cancellationToken));
+
+    public Task<ObjectDetail> SaveAsync(ObjectDetail detail, CancellationToken cancellationToken) =>
+        gate.RunAsync(() => SaveAsyncCore(detail, cancellationToken));
+
+    public Task DeleteAsync(Guid id, string? rowVersion, CancellationToken cancellationToken) =>
+        gate.RunAsync(() => DeleteAsyncCore(id, rowVersion, cancellationToken));
+
+    public Task<ObjectDetail> RestoreAsync(Guid id, CancellationToken cancellationToken) =>
+        gate.RunAsync(() => RestoreAsyncCore(id, cancellationToken));
+
+    public Task<ObjectDetail> AddOwnerAsync(Guid objectId, OwnerEntry owner, CancellationToken cancellationToken) =>
+        gate.RunAsync(() => AddOwnerAsyncCore(objectId, owner, cancellationToken));
+
+    public Task<ObjectDetail> RemoveOwnerAsync(Guid objectId, Guid ownerId, CancellationToken cancellationToken) =>
+        gate.RunAsync(() => RemoveOwnerAsyncCore(objectId, ownerId, cancellationToken));
+
+    public Task<ObjectLookups> LookupsAsync(CancellationToken cancellationToken) =>
+        gate.RunAsync(() => LookupsAsyncCore(cancellationToken));
+
     private const int UniqueIndexViolation = 2601;
     private const int UniqueConstraintViolation = 2627;
 
@@ -35,7 +63,7 @@ public sealed class ObjectStore(DataDictionaryDbContext db) : IObjectStore
         public bool IsDeleted { get; init; }
     }
 
-    public async Task<PagedResult<ObjectSummary>> ListAsync(PagedQuery query, bool includeUnapproved, bool includeDeleted, CancellationToken cancellationToken)
+    private async Task<PagedResult<ObjectSummary>> ListAsyncCore(PagedQuery query, bool includeUnapproved, bool includeDeleted, CancellationToken cancellationToken)
     {
         var objects = includeDeleted ? db.DictionaryObjects.IgnoreQueryFilters() : db.DictionaryObjects;
         var rows = objects.AsNoTracking()
@@ -75,14 +103,14 @@ public sealed class ObjectStore(DataDictionaryDbContext db) : IObjectStore
             total);
     }
 
-    public async Task<ObjectDetail?> GetAsync(Guid id, bool includeUnapproved, CancellationToken cancellationToken)
+    private async Task<ObjectDetail?> GetAsyncCore(Guid id, bool includeUnapproved, CancellationToken cancellationToken)
     {
         var obj = await db.DictionaryObjects.AsNoTracking().Include(o => o.Revisions).Include(o => o.Owners)
             .FirstOrDefaultAsync(o => o.Id == id, cancellationToken);
         return obj is null ? null : ToDetail(obj, includeUnapproved);
     }
 
-    public async Task<ObjectDetail> SaveAsync(ObjectDetail detail, CancellationToken cancellationToken)
+    private async Task<ObjectDetail> SaveAsyncCore(ObjectDetail detail, CancellationToken cancellationToken)
     {
         db.ChangeTracker.Clear();
         var content = await BuildContentAsync(detail, cancellationToken);
@@ -110,10 +138,10 @@ public sealed class ObjectStore(DataDictionaryDbContext db) : IObjectStore
         }
 
         await SaveChangesAsync("R-OBJ-01", cancellationToken);
-        return (await GetAsync(obj.Id, includeUnapproved: true, cancellationToken))!;
+        return (await GetAsyncCore(obj.Id, includeUnapproved: true, cancellationToken))!;
     }
 
-    public async Task DeleteAsync(Guid id, string? rowVersion, CancellationToken cancellationToken)
+    private async Task DeleteAsyncCore(Guid id, string? rowVersion, CancellationToken cancellationToken)
     {
         db.ChangeTracker.Clear();
         var obj = await LoadAsync(id, rowVersion, cancellationToken);
@@ -129,7 +157,7 @@ public sealed class ObjectStore(DataDictionaryDbContext db) : IObjectStore
         await SaveChangesAsync("R-OBJ-01", cancellationToken);
     }
 
-    public async Task<ObjectDetail> RestoreAsync(Guid id, CancellationToken cancellationToken)
+    private async Task<ObjectDetail> RestoreAsyncCore(Guid id, CancellationToken cancellationToken)
     {
         db.ChangeTracker.Clear();
         var obj = await db.DictionaryObjects.IgnoreQueryFilters().Include(o => o.Revisions).Include(o => o.Owners)
@@ -147,10 +175,10 @@ public sealed class ObjectStore(DataDictionaryDbContext db) : IObjectStore
         }
 
         await SaveChangesAsync("R-OBJ-01", cancellationToken);
-        return (await GetAsync(id, includeUnapproved: true, cancellationToken))!;
+        return (await GetAsyncCore(id, includeUnapproved: true, cancellationToken))!;
     }
 
-    public async Task<ObjectDetail> AddOwnerAsync(Guid objectId, OwnerEntry owner, CancellationToken cancellationToken)
+    private async Task<ObjectDetail> AddOwnerAsyncCore(Guid objectId, OwnerEntry owner, CancellationToken cancellationToken)
     {
         db.ChangeTracker.Clear();
         var obj = await db.DictionaryObjects.Include(o => o.Owners).FirstOrDefaultAsync(o => o.Id == objectId, cancellationToken)
@@ -160,10 +188,10 @@ public sealed class ObjectStore(DataDictionaryDbContext db) : IObjectStore
             ParseEnum<PrincipalType>(owner.PrincipalType, "Principal type", "R-OWN-02"),
             owner.PrincipalId, owner.DisplayName, owner.Email);
         await SaveChangesAsync("R-OWN-02", cancellationToken);
-        return (await GetAsync(objectId, includeUnapproved: true, cancellationToken))!;
+        return (await GetAsyncCore(objectId, includeUnapproved: true, cancellationToken))!;
     }
 
-    public async Task<ObjectDetail> RemoveOwnerAsync(Guid objectId, Guid ownerId, CancellationToken cancellationToken)
+    private async Task<ObjectDetail> RemoveOwnerAsyncCore(Guid objectId, Guid ownerId, CancellationToken cancellationToken)
     {
         db.ChangeTracker.Clear();
         var obj = await db.DictionaryObjects.Include(o => o.Owners).FirstOrDefaultAsync(o => o.Id == objectId, cancellationToken)
@@ -171,10 +199,10 @@ public sealed class ObjectStore(DataDictionaryDbContext db) : IObjectStore
         var owner = obj.Owners.FirstOrDefault(o => o.Id == ownerId) ?? throw new NotFoundException($"Ownership entry {ownerId} was not found.");
         obj.RemoveOwner(owner);
         await SaveChangesAsync("R-OWN-02", cancellationToken);
-        return (await GetAsync(objectId, includeUnapproved: true, cancellationToken))!;
+        return (await GetAsyncCore(objectId, includeUnapproved: true, cancellationToken))!;
     }
 
-    public async Task<ObjectLookups> LookupsAsync(CancellationToken cancellationToken) => new()
+    private async Task<ObjectLookups> LookupsAsyncCore(CancellationToken cancellationToken) => new()
     {
         Domains = await db.DataDomains.AsNoTracking().OrderBy(d => d.Name).Select(d => new LookupItem(d.Id, d.Name)).ToListAsync(cancellationToken),
         Platforms = await db.Platforms.AsNoTracking().Where(p => p.IsActive).OrderBy(p => p.Name).Select(p => new LookupItem(p.Id, p.Name)).ToListAsync(cancellationToken),

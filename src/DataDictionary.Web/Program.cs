@@ -1,5 +1,6 @@
 using DataDictionary.Application.Abstractions;
 using DataDictionary.Application.Catalogues;
+using DataDictionary.Application.Items;
 using DataDictionary.Application.Objects;
 using DataDictionary.Infrastructure.Persistence;
 using DataDictionary.Web.Api;
@@ -41,6 +42,8 @@ builder.Services.AddScoped<ICatalogueStore, CatalogueStore>();
 builder.Services.AddScoped<CatalogueService>();
 builder.Services.AddScoped<IObjectStore, ObjectStore>();
 builder.Services.AddScoped<ObjectService>();
+builder.Services.AddScoped<IItemStore, ItemStore>();
+builder.Services.AddScoped<ItemService>();
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 builder.Services.AddMudServices();
 builder.Services.AddSingleton<SyntheticItemSource>(); // grid spike only (AC-P0-11); removed after ADR-0018
@@ -90,6 +93,7 @@ app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 DevIdentityRegistration.MapIfEnabled(app, devIdentity);
 app.MapCatalogueApi();
 app.MapObjectApi();
+app.MapItemApi();
 
 app.Run();
 
