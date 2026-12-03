@@ -5,6 +5,9 @@
     <Project Path="src/DataDictionary.Infrastructure/DataDictionary.Infrastructure.csproj" />
     <Project Path="src/DataDictionary.Web/DataDictionary.Web.csproj" />
   </Folder>
+  <Folder Name="/spikes/">
+    <Project Path="spikes/DataDictionary.Spikes.KeyStrategy/DataDictionary.Spikes.KeyStrategy.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/DataDictionary.Domain.Tests/DataDictionary.Domain.Tests.csproj" />
     <Project Path="tests/DataDictionary.Application.Tests/DataDictionary.Application.Tests.csproj" />

@@ -18,6 +18,6 @@ Internal draft. One file per decision, named `ADR-nnnn-short-title.md`. Status i
 | 0012 | Classification scheme and PII lists | V3 | Accepted (placeholder seed until Security/Privacy supply the scheme) |
 | 0013 | Roles from Entra, Admin cannot approve, domain scoping | V4 | Accepted |
 | 0014 | Retention schedules | V5 | Accepted (contents pending from Privacy/Legal) |
-| 0015 | Key strategy and collation (ADR-KEY) | V6 | Proposed (P0 benchmark spike) |
+| 0015 | Key strategy and collation (ADR-KEY): sequential Guid clustered key | V6 | Accepted (owner, 2026-12-03; spike results in ADR-0015-key-strategy-results.md) |
 | 0016 | Excel import | V7 | Accepted |
 | 0017 | Availability, RPO/RTO, residency, users | V8 | Proposed (owner to confirm; region to be stated) |

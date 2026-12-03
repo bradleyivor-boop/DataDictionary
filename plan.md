@@ -46,7 +46,7 @@ Sizes are relative; no calendar dates are committed until the owner confirms tea
 - **Time**: UTC in storage; displayed in the user's browser time zone.
 - **Configuration**: strongly typed options validated at start-up; Release refuses to start with dev identity enabled or required settings missing.
 - **Identity**: Entra ID is the only identity and role source (app roles / groups); the app keeps a read-only user cache for display and audit (R-SEC-02).
-- **Keys**: a single key strategy chosen in the P0 spike (ADR-KEY): either EF Core's SQL Server sequential GUID generator, or a clustered `bigint` identity with a non-clustered Guid public id. Guid v7 as a clustered key is not assumed (F-09, verify).
+- **Keys**: decided (ADR-0015, 2026-12-03): one `Guid` key per entity from EF Core's SQL Server sequential GUID generator, clustered, no separate public id. Guid v7 was measured and rejected as a clustered key (F-09).
 
 ### Environments
 
@@ -592,6 +592,7 @@ Design changes are made in this file with a dated line below, an ADR if architec
 | 2026-12-02 | Q1–Q7 defaults confirmed | owner (chat) |
 | 2026-12-02 | P0 blocked on tooling: build machine has .NET SDK 9 only (plan assumes .NET 10 LTS) and no Docker | open |
 | 2026-12-03 | P0 tooling: .NET 10 installed by owner (to be verified); SQL Server LocalDB replaces Docker/Testcontainers for local dev and integration tests (ADR-0002). Initial solution skeleton written, not yet built | owner (chat) |
+| 2026-12-03 | ADR-KEY decided from the P0 spike: single sequential Guid clustered key everywhere, no public bigint id (ADR-0015). Section 2 "Keys" now reads as decided | owner (chat) |
 | 2026-12-02 | v2: requirements review applied (F-01 to F-28, recommended decisions V1–V8): revisions model, data type catalogue, source physical identity, ownership and domains, classification/protection/special category split, retention schedules, glossary link, Entra roles and domain scoping, CSV safety rework, key/collation ADR, shift-left privacy and security, API rules, lineage model, review cycle, NFR and delivery additions | owner (chat: "make the changes based on the recommendation") |
 
 ## 9. Backlog (recorded, not in scope for go-live)
