@@ -19,9 +19,6 @@ public class GridSpikeTests(ITestOutputHelper output) : PageTest
     private const double P95LimitMs = 2000;
     private const int ActionsPerUser = 10;
 
-    private static readonly string BaseUrl =
-        Environment.GetEnvironmentVariable("E2E_BASE_URL") ?? "https://localhost:7100";
-
     [Fact]
     public async Task NF_A11Y_01_Grid_page_has_no_serious_or_critical_axe_violations()
     {
@@ -113,22 +110,14 @@ public class GridSpikeTests(ITestOutputHelper output) : PageTest
         return new UserRun(load.Elapsed.TotalMilliseconds, latencies, failures.Count, failures);
     }
 
-    private static async Task OpenGridAsync(IPage page)
-    {
-        await page.GotoAsync($"{BaseUrl}/dev-login/reader");
-        await page.GotoAsync($"{BaseUrl}/spikes/grid");
-        await page.WaitForFunctionAsync("() => Number(document.querySelector('#grid-status')?.dataset.querySeq) >= 1");
-        await page.Locator("tbody tr").First.WaitForAsync();
-    }
+    private static Task<IResponse> OpenGridAsync(IPage page) => GridPage.OpenAsync(page);
 
     private static async Task<double> TimeActionAsync(IPage page, Func<Task> action)
     {
-        var before = int.Parse(
-            await page.Locator("#grid-status").GetAttributeAsync("data-query-seq") ?? "0", CultureInfo.InvariantCulture);
+        var before = await GridPage.SequenceAsync(page);
         var watch = Stopwatch.StartNew();
         await action();
-        await page.WaitForFunctionAsync(
-            "before => Number(document.querySelector('#grid-status').dataset.querySeq) > before", before);
+        await GridPage.WaitForSequenceAsync(page, seq => seq > before);
         watch.Stop();
         return watch.Elapsed.TotalMilliseconds;
     }

@@ -11,6 +11,7 @@ Internal draft. Every package must be OSI-approved or cleared with the owner. Li
 | Microsoft.Data.SqlClient | Integration.Tests | MIT | LocalDB connectivity |
 | Microsoft.EntityFrameworkCore.SqlServer | Infrastructure | MIT | EF Core data access (SQL Server) |
 | Respawn | Integration.Tests | Apache-2.0 | Reset data between integration tests |
+| Yarp.ReverseProxy | Spikes.ScaleOut | MIT | Local load balancer for the scale-out spike only |
 | MudBlazor | Web | MIT | UI component library (ADR-0003) |
 | Deque.AxeCore.Playwright | E2E.Tests | MPL-2.0 (axe-core) | Automated accessibility scan (NF-A11Y-01) |
 | bunit | Component.Tests | MIT | Blazor component tests |

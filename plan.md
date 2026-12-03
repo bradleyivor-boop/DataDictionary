@@ -594,6 +594,8 @@ Design changes are made in this file with a dated line below, an ADR if architec
 | 2026-12-03 | P0 tooling: .NET 10 installed by owner (to be verified); SQL Server LocalDB replaces Docker/Testcontainers for local dev and integration tests (ADR-0002). Initial solution skeleton written, not yet built | owner (chat) |
 | 2026-12-03 | ADR-KEY decided from the P0 spike: single sequential Guid clustered key everywhere, no public bigint id (ADR-0015). Section 2 "Keys" now reads as decided | owner (chat) |
 | 2026-12-03 | Grid spike (AC-P0-11) passed: MudBlazor MudDataGrid kept, always with server-side data (ADR-0018). Real-schema volume check repeats in P1 (AC-P1-02) | owner (chat) |
+| 2026-12-03 | Scale-out and CSP spike (AC-P0-12) passed: sticky sessions, shared Data Protection keys, strict CSP (ADR-0019). Production key store still to be chosen with Security | owner (chat) |
+| 2026-12-03 | CI is GitHub Actions and IaC is Bicep (ADR-0020). Draft workflows and `infra/main.bicep` written, not yet run or validated; repository to move to an organisation later | owner (chat) |
 | 2026-12-02 | v2: requirements review applied (F-01 to F-28, recommended decisions V1–V8): revisions model, data type catalogue, source physical identity, ownership and domains, classification/protection/special category split, retention schedules, glossary link, Entra roles and domain scoping, CSV safety rework, key/collation ADR, shift-left privacy and security, API rules, lineage model, review cycle, NFR and delivery additions | owner (chat: "make the changes based on the recommendation") |
 
 ## 9. Backlog (recorded, not in scope for go-live)

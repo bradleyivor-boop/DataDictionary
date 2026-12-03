@@ -15,7 +15,7 @@ try {
     }
     if (-not $ready) { throw 'Web app did not become healthy within 60 seconds.' }
 
-    dotnet test (Join-Path $root 'tests/DataDictionary.E2E.Tests')
+    dotnet test (Join-Path $root 'tests/DataDictionary.E2E.Tests') --filter 'Category!=ScaleOut&Category!=ScaleOutFailover'
     exit $LASTEXITCODE
 }
 finally {
