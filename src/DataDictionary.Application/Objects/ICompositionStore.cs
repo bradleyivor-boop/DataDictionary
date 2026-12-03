@@ -11,6 +11,9 @@ public interface ICompositionStore
 
     Task<ObjectRelations> RemoveAsync(Guid compositionId, string? rowVersion, CancellationToken cancellationToken);
 
+    /// <summary>The object, its fields and the objects it contains as a tree, read-only data for the tree view.</summary>
+    Task<ObjectTreeNode> TreeAsync(Guid objectId, bool includeUnapproved, CancellationToken cancellationToken);
+
     /// <summary>The object's own fields plus those of the objects it contains, tagged with the path (R-COMP-05). Read-only; nothing is changed.</summary>
     Task<IReadOnlyList<CanonicalField>> CanonicalListAsync(Guid objectId, bool includeUnapproved, CancellationToken cancellationToken);
 }

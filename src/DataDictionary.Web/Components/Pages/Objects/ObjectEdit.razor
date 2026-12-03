@@ -1,11 +1,11 @@
 @page "/objects/new"
 @page "/objects/{Id:guid}"
 @using DataDictionary.Application.Catalogues
+@using DataDictionary.Application.Items
 @using DataDictionary.Application.Objects
 @inject ObjectService Service
 @inject CompositionService Composition
 @inject ItemService ItemsService
-@using DataDictionary.Application.Items
 @inject NavigationManager Navigation
 @inject IDialogService Dialogs
 @inject ISnackbar Snackbar
@@ -18,22 +18,56 @@
 }
 else if (_notFound)
 {
-    <MudAlert Severity="Severity.Warning" role="alert">This object does not exist, or you cannot see it.</MudAlert>
+    <MudAlert Severity="Severity.Warning" role="alert" Dense="true">This object does not exist, or you cannot see it.</MudAlert>
     <MudLink Href="/objects">Back to objects</MudLink>
 }
 else if (_loaded)
 {
-    <MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">@(_model.Id == Guid.Empty ? "New object" : _model.Name)</MudText>
+    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="mb-1">
+        <MudText Typo="Typo.h4" HtmlTag="h1">@(_model.Id == Guid.Empty ? "New object" : _model.Name)</MudText>
+        @if (_model.Id != Guid.Empty)
+        {
+            <MudChip T="string" Size="Size.Small" id="revision-state">Revision @_model.RevisionNumber: @_model.RevisionState</MudChip>
+            <MudChip T="string" Size="Size.Small">@_model.LifecycleStatus</MudChip>
+        }
+    </MudStack>
 
     <PageHelp>
-        An <strong>object</strong> is a business thing you hold data about. On this page you describe it, say who owns it,
-        which other objects it contains, and see the fields recorded about it. Domain and retention are picked from reference data.
+        An <strong>object</strong> is a business thing you hold data about. Describe it and its owners on <em>Details</em>, say what it contains on <em>Structure</em>,
+        and browse and edit its fields on <em>Tree</em>. Domain and retention are picked from reference data.
     </PageHelp>
 
-    @if (_model.Id != Guid.Empty)
+    @if (_model.Id != Guid.Empty && !_model.IsEditable)
     {
-        <MudPaper Class="pa-3 mb-3" Elevation="0" Outlined="true" id="object-summary">
-            <MudText Typo="Typo.subtitle1" HtmlTag="h2">Summary</MudText>
+        <MudAlert Severity="Severity.Info" Dense="true" Class="mb-2">This revision cannot be edited here. Approved content changes through a new Draft revision.</MudAlert>
+    }
+
+    @if (_model.Id == Guid.Empty)
+    {
+        @DetailsForm
+    }
+    else
+    {
+        <MudTabs Elevation="0" Rounded="true" Outlined="true" ApplyEffectsToContainer="true" PanelClass="pt-2" @bind-ActivePanelIndex="_tab">
+            <MudTabPanel Text="Details">
+                @DetailsForm
+                @OwnershipPanel
+                <LineagePlaceholder What="object" />
+            </MudTabPanel>
+            <MudTabPanel Text="Structure">
+                @StructurePanel
+            </MudTabPanel>
+            <MudTabPanel Text="Tree">
+                @TreePanel
+            </MudTabPanel>
+        </MudTabs>
+    }
+}
+
+@code {
+    private RenderFragment DetailsForm => __builder =>
+    {
+        <MudPaper Class="pa-2 mb-2" Elevation="0" Outlined="true" id="object-summary" hidden="@(_model.Id == Guid.Empty)">
             <dl class="summary-list">
                 <dt>Domain</dt><dd>@(_model.DomainName ?? "None")</dd>
                 <dt>Owners</dt><dd>@_model.Owners.Count(o => o.Role == "Owner") owner(s), @_model.Owners.Count(o => o.Role == "Steward") steward(s)</dd>
@@ -42,204 +76,297 @@ else if (_loaded)
                 <dt>Used by</dt><dd>@_relations.UsedBy.Count object(s)</dd>
             </dl>
         </MudPaper>
-    }
 
-    @if (_model.Id != Guid.Empty)
-    {
-        <MudStack Row="true" Class="mb-3">
-            <MudChip T="string" Size="Size.Small" id="revision-state">Revision @_model.RevisionNumber: @_model.RevisionState</MudChip>
-            <MudChip T="string" Size="Size.Small">@_model.LifecycleStatus</MudChip>
-        </MudStack>
-        @if (!_model.IsEditable)
+        @if (_error is not null)
         {
-            <MudAlert Severity="Severity.Info" Class="mb-3">
-                This revision cannot be edited here. Approved content changes through a new Draft revision.
+            <MudAlert Severity="Severity.Error" Dense="true" Class="mb-2" role="alert" id="object-error">
+                @if (_ruleId is not null)
+                {
+                    <strong>@_ruleId</strong>
+                    <span> </span>
+                }
+                @_error
             </MudAlert>
         }
-    }
 
-    @if (_error is not null)
-    {
-        <MudAlert Severity="Severity.Error" Class="mb-3" role="alert" id="object-error">
-            @if (_ruleId is not null)
-            {
-                <strong>@_ruleId</strong>
-                <span> </span>
-            }
-            @_error
-        </MudAlert>
-    }
-
-    @foreach (var warning in _model.Warnings)
-    {
-        <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-1">@warning</MudAlert>
-    }
-
-    <MudPaper Class="pa-4 my-3" Elevation="0" Outlined="true">
-        <MudTextField @bind-Value="_model.Name" Label="Name" Required="true" MaxLength="200" ReadOnly="@(!_model.IsEditable)" Class="mb-2" />
-        <MudSelect T="Guid?" @bind-Value="_model.DomainId" Label="Data domain" Clearable="true" ReadOnly="@(!_model.IsEditable)" Class="mb-2">
-            @foreach (var domain in _lookups.Domains)
-            {
-                <MudSelectItem T="Guid?" Value="@domain.Id">@domain.Name</MudSelectItem>
-            }
-        </MudSelect>
-        <MudSelect T="string" @bind-Value="_model.ObjectType" Label="Object type" Required="true" ReadOnly="@(!_model.IsEditable)" Class="mb-2">
-            @foreach (var type in ObjectTypes)
-            {
-                <MudSelectItem T="string" Value="@type">@type</MudSelectItem>
-            }
-        </MudSelect>
-        <MudTextField @bind-Value="_model.BusinessDefinition" Label="Business definition" Lines="4" ReadOnly="@(!_model.IsEditable)" Class="mb-2" />
-        <MudTextField @bind-Value="_model.SystemOfRecord" Label="System of record" MaxLength="200" ReadOnly="@(!_model.IsEditable)" Class="mb-2" />
-        <MudSelect T="Guid?" @bind-Value="_model.GoldenRecordPlatformId" Label="Golden-record platform" Clearable="true" ReadOnly="@(!_model.IsEditable)" Class="mb-2">
-            @foreach (var platform in _lookups.Platforms)
-            {
-                <MudSelectItem T="Guid?" Value="@platform.Id">@platform.Name</MudSelectItem>
-            }
-        </MudSelect>
-        <MudSelect T="Guid?" @bind-Value="_model.RetentionScheduleId" Label="Retention schedule" Clearable="true" ReadOnly="@(!_model.IsEditable)" Class="mb-2">
-            @foreach (var schedule in _lookups.RetentionSchedules)
-            {
-                <MudSelectItem T="Guid?" Value="@schedule.Id">@schedule.Name</MudSelectItem>
-            }
-        </MudSelect>
-        <MudNumericField T="int?" @bind-Value="_model.ReviewFrequencyMonths" Label="Review frequency (months, 1 to 60)" Min="1" Max="60" ReadOnly="@(!_model.IsEditable)" Class="mb-2" />
-        <MudTextField @bind-Value="_model.VersionLabel" Label="Version label" MaxLength="50" ReadOnly="@(!_model.IsEditable)" Class="mb-2" />
-
-        <MudStack Row="true">
-            @if (_model.IsEditable)
-            {
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="_busy" id="save-object">Save</MudButton>
-            }
-            @if (_model.Id != Guid.Empty && _model.CanDelete)
-            {
-                <MudButton Color="Color.Error" OnClick="DeleteAsync" Disabled="_busy">Delete</MudButton>
-            }
-            <MudButton Href="/objects">Back to objects</MudButton>
-        </MudStack>
-    </MudPaper>
-
-    @if (_model.Id != Guid.Empty)
-    {
-        <MudText Typo="Typo.h5" HtmlTag="h2" Class="mb-1">Structure: what this object contains</MudText>
-        <MudText Typo="Typo.body2" Class="mb-2">
-            Some objects are made up of other objects (an Order contains Order lines). Say here which ones, and how many can occur.
-        </MudText>
-        @if (_relations.Contains.Count == 0)
+        @foreach (var warning in _model.Warnings)
         {
-            <MudText Class="mb-2" id="contains-empty">This object does not contain other objects.</MudText>
-        }
-        else
-        {
-            <MudSimpleTable Dense="true" Class="mb-3" id="contains-table">
-                <thead><tr><th>Role</th><th>Contains</th><th>Minimum</th><th>Maximum</th><th></th></tr></thead>
-                <tbody>
-                    @foreach (var link in _relations.Contains)
-                    {
-                        <tr>
-                            <td>@link.RoleName</td>
-                            <td><MudLink Href="@($"/objects/{link.ChildObjectId}")">@link.ChildName</MudLink></td>
-                            <td>@link.MinOccurs</td>
-                            <td>@(link.MaxOccurs?.ToString() ?? "unbounded")</td>
-                            <td>
-                                @if (_relations.CanEditStructure)
-                                {
-                                    <MudButton Size="Size.Small" OnClick="() => EditLink(link)" aria-label="@($"Edit {link.RoleName}")">Edit</MudButton>
-                                    <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => RemoveLinkAsync(link)" aria-label="@($"Remove {link.RoleName}")">Remove</MudButton>
-                                }
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </MudSimpleTable>
+            <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-1">@warning</MudAlert>
         }
 
-        @if (_relations.UsedBy.Count > 0)
-        {
-            <MudText Typo="Typo.body2" Class="mb-2" id="used-by">
-                Used by:
-                @foreach (var link in _relations.UsedBy)
+        <FormSection Title="Object details" Hint="Domain and retention are picked from reference data">
+            <MudGrid Spacing="2">
+                <MudItem xs="12" sm="6" md="4">
+                    <MudTextField @bind-Value="_model.Name" Label="Name" Required="true" MaxLength="200" Variant="Variant.Outlined" Margin="Margin.Dense" ReadOnly="@(!_model.IsEditable)" />
+                </MudItem>
+                <MudItem xs="12" sm="6" md="4">
+                    <MudSelect T="Guid?" @bind-Value="_model.DomainId" Label="Data domain" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" ReadOnly="@(!_model.IsEditable)"
+                               HelperText="Reference data: the area of the business.">
+                        @foreach (var domain in _lookups.Domains)
+                        {
+                            <MudSelectItem T="Guid?" Value="@domain.Id">@domain.Name</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" sm="6" md="4">
+                    <MudSelect T="string" @bind-Value="_model.ObjectType" Label="Object type" Required="true" Variant="Variant.Outlined" Margin="Margin.Dense" ReadOnly="@(!_model.IsEditable)">
+                        @foreach (var type in ObjectTypes)
+                        {
+                            <MudSelectItem T="string" Value="@type">@type</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12">
+                    <MudTextField @bind-Value="_model.BusinessDefinition" Label="Business definition" Lines="3" Variant="Variant.Outlined" Margin="Margin.Dense" ReadOnly="@(!_model.IsEditable)" />
+                </MudItem>
+                <MudItem xs="12" sm="6" md="4">
+                    <MudTextField @bind-Value="_model.SystemOfRecord" Label="System of record" MaxLength="200" Variant="Variant.Outlined" Margin="Margin.Dense" ReadOnly="@(!_model.IsEditable)" />
+                </MudItem>
+                <MudItem xs="12" sm="6" md="4">
+                    <MudSelect T="Guid?" @bind-Value="_model.GoldenRecordPlatformId" Label="Golden-record platform" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" ReadOnly="@(!_model.IsEditable)"
+                               HelperText="Reference data: the platform holding the master copy.">
+                        @foreach (var platform in _lookups.Platforms)
+                        {
+                            <MudSelectItem T="Guid?" Value="@platform.Id">@platform.Name</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" sm="6" md="4">
+                    <MudSelect T="Guid?" @bind-Value="_model.RetentionScheduleId" Label="Retention schedule" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" ReadOnly="@(!_model.IsEditable)"
+                               HelperText="Reference data: new fields start with this schedule.">
+                        @foreach (var schedule in _lookups.RetentionSchedules)
+                        {
+                            <MudSelectItem T="Guid?" Value="@schedule.Id">@schedule.Name</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" sm="6" md="4">
+                    <MudNumericField T="int?" @bind-Value="_model.ReviewFrequencyMonths" Label="Review frequency (months, 1 to 60)" Min="1" Max="60" Variant="Variant.Outlined" Margin="Margin.Dense" ReadOnly="@(!_model.IsEditable)" />
+                </MudItem>
+                <MudItem xs="12" sm="6" md="4">
+                    <MudTextField @bind-Value="_model.VersionLabel" Label="Version label" MaxLength="50" Variant="Variant.Outlined" Margin="Margin.Dense" ReadOnly="@(!_model.IsEditable)" />
+                </MudItem>
+            </MudGrid>
+            <MudStack Row="true" Spacing="1" Class="mt-2 mb-1">
+                @if (_model.IsEditable)
                 {
-                    <MudLink Href="@($"/objects/{link.ParentObjectId}")" Class="mr-2">@link.ParentName (as "@link.RoleName")</MudLink>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="SaveAsync" Disabled="_busy" id="save-object">Save</MudButton>
                 }
-            </MudText>
-        }
+                @if (_model.Id != Guid.Empty && _model.CanDelete)
+                {
+                    <MudButton Color="Color.Error" Size="Size.Small" OnClick="DeleteAsync" Disabled="_busy">Delete</MudButton>
+                }
+                <MudButton Size="Size.Small" Href="/objects">Back to objects</MudButton>
+            </MudStack>
+        </FormSection>
+    };
 
-        @if (Service.CanWrite)
-        {
-            @if (!_relations.CanEditStructure)
+    private RenderFragment OwnershipPanel => __builder =>
+    {
+        <FormSection Title="Ownership" Hint="Who is accountable for this object">
+            @if (_model.Owners.Count == 0)
             {
-                <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">The structure of this object cannot be changed now: it is approved, retired or not a Draft. Changes go through a new Draft revision.</MudAlert>
+                <MudText Class="mb-2">No owners yet. An Owner is needed before the object can be approved.</MudText>
             }
             else
             {
-                <MudPaper Class="pa-4 mb-4" Elevation="0" Outlined="true">
-                    <MudText Typo="Typo.h6" HtmlTag="h3" Class="mb-2">@(_link.Id == Guid.Empty ? "Add a contained object" : "Change this link")</MudText>
-                    <MudSelect T="Guid" @bind-Value="_link.ChildObjectId" Label="Object to contain" Disabled="@(_link.Id != Guid.Empty)" Class="mb-2">
-                        @foreach (var option in _lookups.Objects.Where(o => o.Id != _model.Id))
+                <MudSimpleTable Dense="true" Class="mb-2" id="owners-table">
+                    <thead>
+                        <tr><th>Role</th><th>Type</th><th>Name</th><th>Identifier</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var owner in _model.Owners)
                         {
-                            <MudSelectItem T="Guid" Value="@option.Id">@option.Name</MudSelectItem>
+                            <tr>
+                                <td>@owner.Role</td>
+                                <td>@owner.PrincipalType</td>
+                                <td>@owner.DisplayName</td>
+                                <td>@(owner.PrincipalType == "External" ? owner.Email : owner.PrincipalId)</td>
+                                <td>
+                                    @if (Service.CanWrite)
+                                    {
+                                        <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => RemoveOwnerAsync(owner)"
+                                                   aria-label="@($"Remove {owner.DisplayName ?? owner.PrincipalId}")">Remove</MudButton>
+                                    }
+                                </td>
+                            </tr>
                         }
-                    </MudSelect>
-                    <MudTextField @bind-Value="_link.RoleName" Label="Role (what it is here, e.g. Lines)" MaxLength="200" Class="mb-2" />
-                    <MudNumericField T="int" @bind-Value="_link.MinOccurs" Label="Minimum occurrences" Min="0" Class="mb-2" />
-                    <MudNumericField T="int?" @bind-Value="_link.MaxOccurs" Label="Maximum occurrences (empty = unbounded)" Min="1" Class="mb-2" />
-                    @if (_linkError is not null)
-                    {
-                        <MudAlert Severity="Severity.Error" Class="mb-2" role="alert" id="link-error"><strong>@_linkRuleId</strong> @_linkError</MudAlert>
-                    }
-                    <MudStack Row="true">
-                        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveLinkAsync" Disabled="_busy" id="save-link">@(_link.Id == Guid.Empty ? "Add" : "Save link")</MudButton>
-                        @if (_link.Id != Guid.Empty)
-                        {
-                            <MudButton OnClick="CancelLinkEdit">Cancel</MudButton>
-                        }
-                    </MudStack>
-                </MudPaper>
+                    </tbody>
+                </MudSimpleTable>
             }
-        }
 
-        <MudText Typo="Typo.h5" HtmlTag="h2" Class="mb-1">Fields of this object</MudText>
-        <MudText Typo="Typo.body2" Class="mb-2">
-            A field is one piece of data recorded about this object. Its data type, classification and retention are picked from reference data.
-        </MudText>
-        <MudStack Row="true" Class="mb-2">
-            <MudButton Variant="Variant.Outlined" Href="@($"/items?objectId={_model.Id}")" id="object-fields">All fields of this object</MudButton>
             @if (Service.CanWrite)
             {
-                <MudButton Variant="Variant.Outlined" Href="@($"/items/new?objectId={_model.Id}")">Add a field</MudButton>
+                <MudText Typo="Typo.subtitle1" HtmlTag="h3" Class="mb-1">Add an owner</MudText>
+                <MudGrid Spacing="2">
+                    <MudItem xs="6" md="2">
+                        <MudSelect T="string" @bind-Value="_newOwner.Role" Label="Role" Variant="Variant.Outlined" Margin="Margin.Dense">
+                            @foreach (var role in OwnerRoles)
+                            {
+                                <MudSelectItem T="string" Value="@role">@role</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+                    <MudItem xs="6" md="2">
+                        <MudSelect T="string" @bind-Value="_newOwner.PrincipalType" Label="Kind of owner" Variant="Variant.Outlined" Margin="Margin.Dense">
+                            @foreach (var kind in PrincipalTypes)
+                            {
+                                <MudSelectItem T="string" Value="@kind">@kind</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+                    <MudItem xs="12" md="3">
+                        <MudTextField @bind-Value="_newOwner.DisplayName" Label="Name" MaxLength="200" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                    </MudItem>
+                    <MudItem xs="12" md="3">
+                        @if (_newOwner.PrincipalType == "External")
+                        {
+                            <MudTextField @bind-Value="_newOwner.Email" Label="Email" MaxLength="256" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                        }
+                        else
+                        {
+                            <MudTextField @bind-Value="_newOwner.PrincipalId" Label="Entra object id" MaxLength="100" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                        }
+                    </MudItem>
+                    <MudItem xs="12" md="2">
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="AddOwnerAsync" Disabled="_busy" id="add-owner">Add owner</MudButton>
+                    </MudItem>
+                </MudGrid>
+                @if (_ownerError is not null)
+                {
+                    <MudAlert Severity="Severity.Error" Dense="true" Class="mt-2" role="alert" id="owner-error">
+                        <strong>@_ownerRuleId</strong> @_ownerError
+                    </MudAlert>
+                }
             }
-        </MudStack>
-        @if (_fields.Count > 0)
-        {
-            <MudSimpleTable Dense="true" Class="mb-3" id="fields-table">
-                <thead><tr><th>Field</th><th>Label</th><th>Data type</th><th>Classification</th><th>Requirement</th><th></th></tr></thead>
-                <tbody>
-                    @foreach (var field in _fields)
-                    {
-                        <tr>
-                            <td><MudLink Href="@($"/items/{field.Id}")">@field.FieldName</MudLink></td>
-                            <td>@field.FieldLabel</td>
-                            <td>@field.DataTypeName</td>
-                            <td>@field.ClassificationName</td>
-                            <td>@field.Requirement</td>
-                            <td>
-                                @if (field.IsSpecialCategory)
-                                {
-                                    <MudChip T="string" Size="Size.Small" Color="Color.Warning">Special category</MudChip>
-                                }
-                                else if (field.ContainsPii)
-                                {
-                                    <MudChip T="string" Size="Size.Small">PII</MudChip>
-                                }
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </MudSimpleTable>
-        }
+        </FormSection>
+    };
 
-        <MudExpansionPanels Class="mb-4" MultiExpansion="true">
+    private RenderFragment StructurePanel => __builder =>
+    {
+        <FormSection Title="What this object contains" Hint="Some objects are made of other objects (an Order contains Order lines)">
+            @if (_relations.Contains.Count == 0)
+            {
+                <MudText Class="mb-2" id="contains-empty">This object does not contain other objects.</MudText>
+            }
+            else
+            {
+                <MudSimpleTable Dense="true" Class="mb-2" id="contains-table">
+                    <thead><tr><th>Role</th><th>Contains</th><th>Minimum</th><th>Maximum</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var link in _relations.Contains)
+                        {
+                            <tr>
+                                <td>@link.RoleName</td>
+                                <td><MudLink Href="@($"/objects/{link.ChildObjectId}")">@link.ChildName</MudLink></td>
+                                <td>@link.MinOccurs</td>
+                                <td>@(link.MaxOccurs?.ToString() ?? "unbounded")</td>
+                                <td>
+                                    @if (_relations.CanEditStructure)
+                                    {
+                                        <MudButton Size="Size.Small" OnClick="() => EditLink(link)" aria-label="@($"Edit {link.RoleName}")">Edit</MudButton>
+                                        <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => RemoveLinkAsync(link)" aria-label="@($"Remove {link.RoleName}")">Remove</MudButton>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            }
+
+            @if (_relations.UsedBy.Count > 0)
+            {
+                <MudText Typo="Typo.body2" Class="mb-2" id="used-by">
+                    Used by:
+                    @foreach (var link in _relations.UsedBy)
+                    {
+                        <MudLink Href="@($"/objects/{link.ParentObjectId}")" Class="mr-2">@link.ParentName (as "@link.RoleName")</MudLink>
+                    }
+                </MudText>
+            }
+
+            @if (Service.CanWrite)
+            {
+                @if (!_relations.CanEditStructure)
+                {
+                    <MudAlert Severity="Severity.Info" Dense="true">The structure cannot be changed now: the object is approved, retired or not a Draft. Changes go through a new Draft revision.</MudAlert>
+                }
+                else
+                {
+                    <MudText Typo="Typo.subtitle1" HtmlTag="h3" Class="mb-1">@(_link.Id == Guid.Empty ? "Add a contained object" : "Change this link")</MudText>
+                    <MudGrid Spacing="2">
+                        <MudItem xs="12" md="4">
+                            <MudSelect T="Guid" @bind-Value="_link.ChildObjectId" Label="Object to contain" Disabled="@(_link.Id != Guid.Empty)" Variant="Variant.Outlined" Margin="Margin.Dense">
+                                @foreach (var option in _lookups.Objects.Where(o => o.Id != _model.Id))
+                                {
+                                    <MudSelectItem T="Guid" Value="@option.Id">@option.Name</MudSelectItem>
+                                }
+                            </MudSelect>
+                        </MudItem>
+                        <MudItem xs="12" md="3">
+                            <MudTextField @bind-Value="_link.RoleName" Label="Role (what it is here, e.g. Lines)" MaxLength="200" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                        </MudItem>
+                        <MudItem xs="6" md="2">
+                            <MudNumericField T="int" @bind-Value="_link.MinOccurs" Label="Minimum occurrences" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                        </MudItem>
+                        <MudItem xs="6" md="3">
+                            <MudNumericField T="int?" @bind-Value="_link.MaxOccurs" Label="Maximum occurrences (empty = unbounded)" Min="1" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                        </MudItem>
+                    </MudGrid>
+                    @if (_linkError is not null)
+                    {
+                        <MudAlert Severity="Severity.Error" Dense="true" Class="mt-2" role="alert" id="link-error"><strong>@_linkRuleId</strong> @_linkError</MudAlert>
+                    }
+                    <MudStack Row="true" Spacing="1" Class="mt-2">
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="SaveLinkAsync" Disabled="_busy" id="save-link">@(_link.Id == Guid.Empty ? "Add" : "Save link")</MudButton>
+                        @if (_link.Id != Guid.Empty)
+                        {
+                            <MudButton Size="Size.Small" OnClick="CancelLinkEdit">Cancel</MudButton>
+                        }
+                    </MudStack>
+                }
+            }
+        </FormSection>
+
+        <FormSection Title="Fields of this object" Hint="Data type, classification and retention are picked from reference data">
+            <MudStack Row="true" Spacing="1" Class="mb-2">
+                <MudButton Variant="Variant.Outlined" Size="Size.Small" Href="@($"/items?objectId={_model.Id}")" id="object-fields">All fields of this object</MudButton>
+                @if (Service.CanWrite)
+                {
+                    <MudButton Variant="Variant.Outlined" Size="Size.Small" Href="@($"/items/new?objectId={_model.Id}")">Add a field</MudButton>
+                }
+            </MudStack>
+            @if (_fields.Count > 0)
+            {
+                <MudSimpleTable Dense="true" id="fields-table">
+                    <thead><tr><th>Field</th><th>Label</th><th>Data type</th><th>Classification</th><th>Requirement</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var row in _fields)
+                        {
+                            <tr>
+                                <td><MudLink Href="@($"/items/{row.Id}")">@row.FieldName</MudLink></td>
+                                <td>@row.FieldLabel</td>
+                                <td>@row.DataTypeName</td>
+                                <td>@row.ClassificationName</td>
+                                <td>@row.Requirement</td>
+                                <td>
+                                    @if (row.IsSpecialCategory)
+                                    {
+                                        <MudChip T="string" Size="Size.Small" Color="Color.Warning">Special category</MudChip>
+                                    }
+                                    else if (row.ContainsPii)
+                                    {
+                                        <MudChip T="string" Size="Size.Small">PII</MudChip>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            }
+        </FormSection>
+
+        <MudExpansionPanels Class="mb-2" MultiExpansion="true">
             <MudExpansionPanel Text="@($"All fields including contained objects ({_canonical.Count})")" id="canonical-panel">
                 <MudText Typo="Typo.body2" Class="mb-2">
                     Read-only. This object's own fields first, then the fields of each object it contains, tagged with the path to get there.
@@ -253,14 +380,14 @@ else if (_loaded)
                     <MudSimpleTable Dense="true" id="canonical-table">
                         <thead><tr><th>Path</th><th>Object</th><th>Field</th><th>Data type</th><th>Classification</th></tr></thead>
                         <tbody>
-                            @foreach (var field in _canonical)
+                            @foreach (var row in _canonical)
                             {
                                 <tr>
-                                    <td>@(field.IsOwn ? "(this object)" : field.Path)</td>
-                                    <td>@field.ObjectName@(field.ObjectIsRetired ? " (retired)" : "")</td>
-                                    <td><MudLink Href="@($"/items/{field.ItemId}")">@field.FieldName</MudLink></td>
-                                    <td>@field.DataTypeName</td>
-                                    <td>@field.ClassificationName</td>
+                                    <td>@(row.IsOwn ? "(this object)" : row.Path)</td>
+                                    <td>@row.ObjectName@(row.ObjectIsRetired ? " (retired)" : "")</td>
+                                    <td><MudLink Href="@($"/items/{row.ItemId}")">@row.FieldName</MudLink></td>
+                                    <td>@row.DataTypeName</td>
+                                    <td>@row.ClassificationName</td>
                                 </tr>
                             }
                         </tbody>
@@ -268,91 +395,80 @@ else if (_loaded)
                 }
             </MudExpansionPanel>
         </MudExpansionPanels>
+    };
 
-        <MudText Typo="Typo.h5" HtmlTag="h2" Class="mb-2">Ownership</MudText>
-        @if (_model.Owners.Count == 0)
-        {
-            <MudText Class="mb-2">No owners yet. An Owner is needed before the object can be approved.</MudText>
-        }
-        else
-        {
-            <MudSimpleTable Dense="true" Class="mb-3" id="owners-table">
-                <thead>
-                    <tr><th>Role</th><th>Type</th><th>Name</th><th>Identifier</th><th></th></tr>
-                </thead>
-                <tbody>
-                    @foreach (var owner in _model.Owners)
-                    {
-                        <tr>
-                            <td>@owner.Role</td>
-                            <td>@owner.PrincipalType</td>
-                            <td>@owner.DisplayName</td>
-                            <td>@(owner.PrincipalType == "External" ? owner.Email : owner.PrincipalId)</td>
-                            <td>
-                                @if (Service.CanWrite)
-                                {
-                                    <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => RemoveOwnerAsync(owner)"
-                                               aria-label="@($"Remove {owner.DisplayName ?? owner.PrincipalId}")">Remove</MudButton>
-                                }
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </MudSimpleTable>
-        }
-
-        @if (Service.CanWrite)
-        {
-            <MudPaper Class="pa-4" Elevation="0" Outlined="true">
-                <MudText Typo="Typo.h6" HtmlTag="h3" Class="mb-2">Add an owner</MudText>
-                <MudSelect T="string" @bind-Value="_newOwner.Role" Label="Role" Class="mb-2">
-                    @foreach (var role in OwnerRoles)
-                    {
-                        <MudSelectItem T="string" Value="@role">@role</MudSelectItem>
-                    }
-                </MudSelect>
-                <MudSelect T="string" @bind-Value="_newOwner.PrincipalType" Label="Kind of owner" Class="mb-2">
-                    @foreach (var kind in PrincipalTypes)
-                    {
-                        <MudSelectItem T="string" Value="@kind">@kind</MudSelectItem>
-                    }
-                </MudSelect>
-                <MudTextField @bind-Value="_newOwner.DisplayName" Label="Name" MaxLength="200" Class="mb-2" />
-                @if (_newOwner.PrincipalType == "External")
-                {
-                    <MudTextField @bind-Value="_newOwner.Email" Label="Email" MaxLength="256" Class="mb-2" />
-                }
-                else
-                {
-                    <MudTextField @bind-Value="_newOwner.PrincipalId" Label="Entra object id" MaxLength="100" Class="mb-2" />
-                }
-
-                @if (_ownerError is not null)
-                {
-                    <MudAlert Severity="Severity.Error" Class="mb-2" role="alert" id="owner-error">
-                        <strong>@_ownerRuleId</strong> @_ownerError
-                    </MudAlert>
-                }
-
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="AddOwnerAsync" Disabled="_busy" id="add-owner">Add owner</MudButton>
-            </MudPaper>
-        }
-    }
-
-    @if (_model.Id != Guid.Empty)
+    private RenderFragment TreePanel => __builder =>
     {
-        <LineagePlaceholder What="object" />
-    }
-}
+        <MudText Typo="Typo.body2" Class="mb-2">
+            The object, the objects it contains and their fields. Select a field to edit it here; select an object to open it or add a field to it.
+        </MudText>
+        <MudGrid Spacing="2">
+            <MudItem xs="12" md="4">
+                <div class="tree-pane">
+                    <div class="tree-pane-title">Object tree</div>
+                    <div class="tree-pane-body" id="object-tree">
+                        <MudTreeView T="TreeRef" Items="_treeItems" SelectedValue="_selected" SelectedValueChanged="OnTreeSelectedAsync" Dense="true">
+                            <ItemTemplate Context="item">
+                                <MudTreeViewItem Value="@item.Value" Items="@item.Children" Icon="@item.Icon" Text="@item.Text" Expanded="@item.Expanded" />
+                            </ItemTemplate>
+                        </MudTreeView>
+                    </div>
+                </div>
+            </MudItem>
+            <MudItem xs="12" md="8">
+                <div class="tree-pane">
+                    <div class="tree-pane-title">@TreePaneTitle</div>
+                    <div class="tree-pane-body" id="tree-editor">
+                        @if (_selected is null)
+                        {
+                            <MudText>Select something in the tree.</MudText>
+                        }
+                        else if (_selected.Kind == "field")
+                        {
+                            <ItemForm @key="_selected.Id" ItemId="_selected.Id" OnSaved="OnTreeFieldSavedAsync" OnDeleted="OnTreeFieldDeletedAsync" />
+                        }
+                        else if (_addingFieldFor is { } addFor)
+                        {
+                            <ItemForm @key="addFor" ItemId="Guid.Empty" NewForObjectId="addFor" OnSaved="OnTreeFieldSavedAsync" />
+                        }
+                        else
+                        {
+                            <MudText Typo="Typo.subtitle1" HtmlTag="h3">@_selected.Text</MudText>
+                            <MudStack Row="true" Spacing="1" Class="mt-2">
+                                <MudButton Variant="Variant.Outlined" Size="Size.Small" Href="@($"/objects/{_selected.ObjectId}")">Open this object</MudButton>
+                                @if (ItemsService.CanWrite)
+                                {
+                                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="() => _addingFieldFor = _selected.ObjectId" id="tree-add-field">Add a field to this object</MudButton>
+                                }
+                            </MudStack>
+                        }
+                    </div>
+                </div>
+            </MudItem>
+        </MudGrid>
+    };
 
-@code {
+    private string TreePaneTitle => _selected switch
+    {
+        null => "Details",
+        { Kind: "field" } => "Edit field",
+        _ when _addingFieldFor is not null => "New field",
+        _ => "Object",
+    };
+
+    private sealed record TreeRef(string Kind, Guid Id, Guid ObjectId, string Text);
+
     private static readonly string[] ObjectTypes = ["MasterData", "Transactional", "Canonical"];
     private static readonly string[] OwnerRoles = ["Owner", "Steward", "Custodian", "Stakeholder"];
     private static readonly string[] PrincipalTypes = ["User", "Group", "External"];
 
+    private int _tab;
     private ObjectRelations _relations = new();
     private IReadOnlyList<CanonicalField> _canonical = [];
     private IReadOnlyList<ItemSummary> _fields = [];
+    private List<TreeItemData<TreeRef>> _treeItems = [];
+    private TreeRef? _selected;
+    private Guid? _addingFieldFor;
     private CompositionEntry _link = new();
     private string? _linkError;
     private string? _linkRuleId;
@@ -411,6 +527,63 @@ else if (_loaded)
         _relations = await Composition.RelationsAsync(_model.Id);
         _canonical = await Composition.CanonicalListAsync(_model.Id);
         _fields = (await ItemsService.ListAsync(new ItemQuery(_model.Id, new PagedQuery(null, null, false, 0, 10)))).Items;
+        await LoadTreeAsync();
+    }
+
+    private async Task LoadTreeAsync()
+    {
+        var root = await Composition.TreeAsync(_model.Id);
+        _treeItems = [BuildTreeItem(root)];
+    }
+
+    private static TreeItemData<TreeRef> BuildTreeItem(ObjectTreeNode node)
+    {
+        var children = new List<TreeItemData<TreeRef>>();
+        foreach (var field in node.Fields)
+        {
+            var flag = field.IsSpecialCategory ? " [special category]" : field.ContainsPii ? " [PII]" : "";
+            children.Add(new TreeItemData<TreeRef>
+            {
+                Value = new TreeRef("field", field.ItemId, node.ObjectId, field.FieldName),
+                Text = $"{field.FieldName}{flag}",
+                Icon = Icons.Material.Outlined.ViewList,
+                Expandable = false,
+            });
+        }
+
+        children.AddRange(node.Children.Select(BuildTreeItem));
+        var label = node.Role is null ? node.ObjectName : $"{node.Role}: {node.ObjectName}{(node.IsRetired ? " (retired)" : "")}";
+        return new TreeItemData<TreeRef>
+        {
+            Value = new TreeRef("object", node.ObjectId, node.ObjectId, node.ObjectName),
+            Text = label,
+            Icon = Icons.Material.Filled.Category,
+            Expanded = true,
+            Expandable = children.Count > 0,
+            Children = children,
+        };
+    }
+
+    private Task OnTreeSelectedAsync(TreeRef? value)
+    {
+        _selected = value;
+        _addingFieldFor = null;
+        return Task.CompletedTask;
+    }
+
+    private async Task OnTreeFieldSavedAsync(ItemForm.ItemSaved saved)
+    {
+        _addingFieldFor = null;
+        _selected = new TreeRef("field", saved.Detail.Id, saved.Detail.ObjectId, saved.Detail.FieldName);
+        _model = await Service.GetAsync(_model.Id);
+        await LoadStructureAsync();
+    }
+
+    private async Task OnTreeFieldDeletedAsync(ItemDetail deleted)
+    {
+        _selected = null;
+        _model = await Service.GetAsync(_model.Id);
+        await LoadStructureAsync();
     }
 
     private void EditLink(CompositionEntry link)
@@ -440,6 +613,7 @@ else if (_loaded)
             _relations = _link.Id == Guid.Empty ? await Composition.AddAsync(_link) : await Composition.UpdateAsync(_link);
             _link = new CompositionEntry();
             _canonical = await Composition.CanonicalListAsync(_model.Id);
+            await LoadTreeAsync();
         }
         catch (BusinessRuleException ex)
         {
@@ -463,6 +637,7 @@ else if (_loaded)
         {
             _relations = await Composition.RemoveAsync(link.Id, link.RowVersion);
             _canonical = await Composition.CanonicalListAsync(_model.Id);
+            await LoadTreeAsync();
         }
         catch (BusinessRuleException ex)
         {

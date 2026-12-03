@@ -44,6 +44,12 @@ public sealed class CompositionService(ICompositionStore store, ICurrentUser use
         return await TranslateAsync(() => store.RemoveAsync(compositionId, rowVersion, cancellationToken));
     }
 
+    public Task<ObjectTreeNode> TreeAsync(Guid objectId, CancellationToken cancellationToken = default)
+    {
+        RequireRead();
+        return store.TreeAsync(objectId, SeesUnapproved, cancellationToken);
+    }
+
     public Task<IReadOnlyList<CanonicalField>> CanonicalListAsync(Guid objectId, CancellationToken cancellationToken = default)
     {
         RequireRead();

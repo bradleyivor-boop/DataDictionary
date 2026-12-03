@@ -230,4 +230,33 @@ public class CompositionStoreTests(LocalDbFixture fixture) : IAsyncLifetime
         list.Count.ShouldBe(11);
         list[^1].Path.Split('.').Length.ShouldBe(10);
     }
+
+    [Fact]
+    public async Task The_tree_nests_contained_objects_under_their_parent_with_role_and_own_fields()
+    {
+        var order = await ObjectAsync("Order");
+        var line = await ObjectAsync("Order line");
+        var product = await ObjectAsync("Product");
+        await LinkAsync(order, line, "Lines", 1, null);
+        await LinkAsync(line, product, "Product");
+        await AddFieldAsync(order, "OrderNumber");
+        await AddFieldAsync(line, "Quantity");
+        await AddFieldAsync(line, "Price");
+
+        var tree = await WithAsync(db => new CompositionStore(db).TreeAsync(order, true, CancellationToken.None));
+
+        tree.ObjectName.ShouldBe("Order");
+        tree.Role.ShouldBeNull();
+        tree.Fields.Select(f => f.FieldName).ShouldBe(["OrderNumber"]);
+        var child = tree.Children.ShouldHaveSingleItem();
+        child.ObjectName.ShouldBe("Order line");
+        child.Role.ShouldBe("Lines");
+        child.MaxOccurs.ShouldBeNull();
+        child.Path.ShouldBe("Lines");
+        child.Fields.Select(f => f.FieldName).ShouldBe(["Price", "Quantity"]);
+        child.Children.ShouldHaveSingleItem().Path.ShouldBe("Lines.Product");
+
+        (await WithAsync(db => new CompositionStore(db).TreeAsync(order, false, CancellationToken.None))).Fields.ShouldBeEmpty();
+        await Should.ThrowAsync<NotFoundException>(() => WithAsync(db => new CompositionStore(db).TreeAsync(Guid.NewGuid(), true, CancellationToken.None)));
+    }
 }

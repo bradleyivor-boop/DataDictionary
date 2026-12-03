@@ -1,0 +1,26 @@
+<section class="form-section" aria-labelledby="@_headingId">
+    <header class="form-section-title">
+        <h2 id="@_headingId">@Title</h2>
+        @if (!string.IsNullOrEmpty(Hint))
+        {
+            <span class="form-section-hint">@Hint</span>
+        }
+    </header>
+    <div class="form-section-body">
+        @ChildContent
+    </div>
+</section>
+
+@code {
+    private readonly string _headingId = "section-" + Guid.NewGuid().ToString("N")[..8];
+
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = "";
+
+    /// <summary>Short note on the right of the title, such as which values come from reference data.</summary>
+    [Parameter]
+    public string? Hint { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

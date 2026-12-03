@@ -17,6 +17,8 @@ public static class ObjectEndpoints
         // How objects fit together: what an object contains, what contains it, and its canonical field list (R-COMP).
         group.MapGet("{id:guid}/relations", async (Guid id, CompositionService service, CancellationToken ct) => Results.Ok(await service.RelationsAsync(id, ct)));
 
+        group.MapGet("{id:guid}/tree", async (Guid id, CompositionService service, CancellationToken ct) => Results.Ok(await service.TreeAsync(id, ct)));
+
         group.MapGet("{id:guid}/canonical", async (Guid id, CompositionService service, CancellationToken ct) => Results.Ok(await service.CanonicalListAsync(id, ct)));
 
         group.MapPost("{id:guid}/contains", async (Guid id, CompositionEntry body, CompositionService service, CancellationToken ct) =>

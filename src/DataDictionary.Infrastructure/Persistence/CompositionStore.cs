@@ -28,6 +28,9 @@ public sealed class CompositionStore(DataDictionaryDbContext db, DbGate gate) : 
     public Task<ObjectRelations> RemoveAsync(Guid compositionId, string? rowVersion, CancellationToken cancellationToken) =>
         gate.RunAsync(() => RemoveCoreAsync(compositionId, rowVersion, cancellationToken));
 
+    public Task<ObjectTreeNode> TreeAsync(Guid objectId, bool includeUnapproved, CancellationToken cancellationToken) =>
+        gate.RunAsync(() => TreeCoreAsync(objectId, includeUnapproved, cancellationToken));
+
     public Task<IReadOnlyList<CanonicalField>> CanonicalListAsync(Guid objectId, bool includeUnapproved, CancellationToken cancellationToken) =>
         gate.RunAsync(() => CanonicalListCoreAsync(objectId, includeUnapproved, cancellationToken));
 
@@ -154,6 +157,54 @@ public sealed class CompositionStore(DataDictionaryDbContext db, DbGate gate) : 
 
         return result;
     }
+
+    private async Task<ObjectTreeNode> TreeCoreAsync(Guid objectId, bool includeUnapproved, CancellationToken cancellationToken)
+    {
+        var links = await db.ObjectCompositions.AsNoTracking().ToListAsync(cancellationToken);
+        var objectIds = CompositionGraph.Walk(objectId, links.Select(l => new CompositionEdge(l.ParentObjectId, l.ChildObjectId, l.RoleName)).ToList())
+            .Select(w => w.ObjectId).Distinct().ToList();
+        var objects = await db.DictionaryObjects.AsNoTracking().IgnoreQueryFilters().Where(o => objectIds.Contains(o.Id))
+            .Select(o => new { o.Id, o.Name, o.LifecycleStatus }).ToDictionaryAsync(o => o.Id, cancellationToken);
+        if (!objects.ContainsKey(objectId))
+        {
+            throw new NotFoundException($"Object {objectId} was not found.");
+        }
+
+        var items = await db.DictionaryItems.AsNoTracking().Include(i => i.Revisions).Where(i => objectIds.Contains(i.ObjectId)).ToListAsync(cancellationToken);
+
+        ObjectTreeNode Build(Guid id, ComposeInfo? link, string path, int depth)
+        {
+            var info = objects[id];
+            var node = new ObjectTreeNode
+            {
+                ObjectId = id, ObjectName = info.Name, IsRetired = info.LifecycleStatus == LifecycleStatus.Retired, Path = path,
+                Role = link?.Role, MinOccurs = link?.Min ?? 0, MaxOccurs = link?.Max,
+            };
+            foreach (var item in items.Where(i => i.ObjectId == id).OrderBy(i => i.FieldName))
+            {
+                var revision = includeUnapproved ? item.WorkingRevision ?? item.CurrentRevision : item.CurrentRevision;
+                if (revision is not null)
+                {
+                    node.Fields.Add(new TreeField(item.Id, item.FieldName, revision.FieldLabel, revision.ContainsPii, revision.IsSpecialCategory, revision.State.ToString()));
+                }
+            }
+
+            if (depth < CompositionGraph.MaxDepth)
+            {
+                foreach (var child in links.Where(l => l.ParentObjectId == id).OrderBy(l => l.RoleName).Where(l => objects.ContainsKey(l.ChildObjectId)))
+                {
+                    node.Children.Add(Build(child.ChildObjectId, new ComposeInfo(child.RoleName, child.MinOccurs, child.MaxOccurs),
+                        path.Length == 0 ? child.RoleName : $"{path}.{child.RoleName}", depth + 1));
+                }
+            }
+
+            return node;
+        }
+
+        return Build(objectId, null, "", 0);
+    }
+
+    private readonly record struct ComposeInfo(string Role, int Min, int? Max);
 
     private async Task<List<CompositionEdge>> EdgesAsync(CancellationToken cancellationToken) =>
         await db.ObjectCompositions.AsNoTracking().Select(c => new CompositionEdge(c.ParentObjectId, c.ChildObjectId, c.RoleName)).ToListAsync(cancellationToken);

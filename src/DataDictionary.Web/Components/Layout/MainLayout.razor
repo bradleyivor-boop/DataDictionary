@@ -5,13 +5,13 @@
 @inject CatalogueService Catalogues
 @inject DataDictionary.Application.Objects.ObjectService Objects
 
-<MudThemeProvider />
+<MudThemeProvider Theme="_theme" />
 <MudPopoverProvider />
 <MudDialogProvider />
 <MudSnackbarProvider />
 
 <MudLayout>
-    <MudAppBar Elevation="1">
+    <MudAppBar Elevation="1" Dense="true">
         <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start"
                        OnClick="ToggleDrawer" aria-label="Toggle navigation menu" aria-expanded="@_drawerOpen.ToString().ToLowerInvariant()" />
         <MudText Typo="Typo.h6" HtmlTag="span" Class="ml-2">Data Dictionary</MudText>
@@ -47,7 +47,7 @@
     </MudDrawer>
 
     <MudMainContent>
-        <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="my-4">
+        <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="my-2">
             @Body
         </MudContainer>
     </MudMainContent>
@@ -55,6 +55,24 @@
 
 @code {
     private bool _drawerOpen = true;
+
+    // Smaller type and tighter layout so forms need less scrolling (owner request).
+    private readonly MudTheme _theme = new()
+    {
+        Typography = new Typography
+        {
+            Default = new DefaultTypography { FontSize = "0.8125rem", LineHeight = "1.4" },
+            H4 = new H4Typography { FontSize = "1.4rem", FontWeight = "600", LineHeight = "1.25" },
+            H5 = new H5Typography { FontSize = "1.1rem", FontWeight = "600", LineHeight = "1.3" },
+            H6 = new H6Typography { FontSize = "0.95rem", FontWeight = "600", LineHeight = "1.3" },
+            Subtitle1 = new Subtitle1Typography { FontSize = "0.9rem", FontWeight = "600" },
+            Body1 = new Body1Typography { FontSize = "0.8125rem", LineHeight = "1.4" },
+            Body2 = new Body2Typography { FontSize = "0.75rem", LineHeight = "1.4" },
+            Button = new ButtonTypography { FontSize = "0.75rem", TextTransform = "none" },
+            Caption = new CaptionTypography { FontSize = "0.7rem" },
+        },
+        LayoutProperties = new LayoutProperties { DefaultBorderRadius = "4px", DrawerWidthLeft = "220px" },
+    };
 
     private void ToggleDrawer() => _drawerOpen = !_drawerOpen;
 }

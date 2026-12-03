@@ -52,3 +52,29 @@ public sealed record CanonicalField(
     /// <summary>True for the object's own fields, false for fields that come from a contained object.</summary>
     public bool IsOwn => Path.Length == 0;
 }
+
+/// <summary>One field shown under an object in the tree.</summary>
+public sealed record TreeField(Guid ItemId, string FieldName, string? FieldLabel, bool ContainsPii, bool IsSpecialCategory, string RevisionState);
+
+/// <summary>An object in the tree: its own fields and the objects it contains (each with their own fields), to a depth of 10.</summary>
+public sealed class ObjectTreeNode
+{
+    public Guid ObjectId { get; set; }
+
+    public string ObjectName { get; set; } = "";
+
+    /// <summary>How the parent refers to this object (null for the root).</summary>
+    public string? Role { get; set; }
+
+    public int MinOccurs { get; set; }
+
+    public int? MaxOccurs { get; set; }
+
+    public bool IsRetired { get; set; }
+
+    public string Path { get; set; } = "";
+
+    public List<TreeField> Fields { get; set; } = [];
+
+    public List<ObjectTreeNode> Children { get; set; } = [];
+}

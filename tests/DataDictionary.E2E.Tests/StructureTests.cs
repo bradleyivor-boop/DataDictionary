@@ -13,6 +13,8 @@ public class StructureTests : PageTest
     private ILocator Control(string label) =>
         Page.Locator(".mud-input-control").Filter(new() { Has = Page.Locator("label", new() { HasTextString = label }) }).First;
 
+    private async Task OpenTabAsync(string name) => await Page.GetByRole(AriaRole.Tab, new() { Name = name }).ClickAsync();
+
     private async Task PickAsync(string label, string option)
     {
         await Control(label).Locator(".mud-input").First.ClickAsync();
@@ -51,8 +53,9 @@ public class StructureTests : PageTest
         var (_, lineName) = await CreateObjectAsync("Line");
 
         await Interactive.GotoAsync(Page, $"{BaseUrl}/objects/{orderId}");
-        await Expect(Page.Locator("#contains-empty")).ToBeVisibleAsync();
         await Expect(Page.Locator("#object-summary")).ToContainTextAsync("0 other object(s)");
+        await OpenTabAsync("Structure");
+        await Expect(Page.Locator("#contains-empty")).ToBeVisibleAsync();
 
         await PickAsync("Object to contain", lineName);
         await Page.GetByLabel("Role (what it is here").FillAsync("Lines");
@@ -60,9 +63,12 @@ public class StructureTests : PageTest
 
         await Expect(Page.Locator("#contains-table")).ToContainTextAsync(lineName);
         await Expect(Page.Locator("#contains-table")).ToContainTextAsync("Lines");
+        await OpenTabAsync("Details");
         await Expect(Page.Locator("#object-summary")).ToContainTextAsync("1 other object(s)");
 
+        await OpenTabAsync("Structure");
         await Page.Locator("#contains-table").GetByRole(AriaRole.Link, new() { Name = lineName }).ClickAsync();
+        await OpenTabAsync("Structure");
         await Expect(Page.Locator("#used-by")).ToContainTextAsync(orderName);
         await Expect(Page.Locator("#used-by")).ToContainTextAsync("Lines");
     }
@@ -75,12 +81,14 @@ public class StructureTests : PageTest
         var (bId, bName) = await CreateObjectAsync("CycB");
 
         await Interactive.GotoAsync(Page, $"{BaseUrl}/objects/{aId}");
+        await OpenTabAsync("Structure");
         await PickAsync("Object to contain", bName);
         await Page.GetByLabel("Role (what it is here").FillAsync("b");
         await Page.Locator("#save-link").ClickAsync();
         await Expect(Page.Locator("#contains-table")).ToBeVisibleAsync();
 
         await Interactive.GotoAsync(Page, $"{BaseUrl}/objects/{bId}");
+        await OpenTabAsync("Structure");
         await PickAsync("Object to contain", aName);
         await Page.GetByLabel("Role (what it is here").FillAsync("a");
         await Page.Locator("#save-link").ClickAsync();
@@ -107,6 +115,7 @@ public class StructureTests : PageTest
         }
 
         await Interactive.GotoAsync(Page, $"{BaseUrl}/objects/{parentId}");
+        await OpenTabAsync("Structure");
         await PickAsync("Object to contain", childName);
         await Page.GetByLabel("Role (what it is here").FillAsync("Child");
         await Page.Locator("#save-link").ClickAsync();
@@ -142,6 +151,7 @@ public class StructureTests : PageTest
 
         await Expect(Page).ToHaveURLAsync(new Regex("/items\\?dataTypeId="));
         await Expect(Page.Locator(".page-help")).ToContainTextAsync("Showing only fields that use");
+        await Page.GetByLabel("Search name or label").FillAsync("UsesText");
         await Expect(Page.Locator("tbody")).ToContainTextAsync("UsesText");
     }
 
@@ -153,7 +163,68 @@ public class StructureTests : PageTest
         await Interactive.GotoAsync(Page, $"{BaseUrl}/items/new?objectId={objectId}");
 
         await Expect(Page.Locator(".page-help")).ToContainTextAsync("picked from a shared list");
-        await Expect(Page.GetByText("Reference data: the kinds of value a field can hold")).ToBeVisibleAsync();
+        await Expect(Page.GetByText("Reference data: decides which size settings apply.")).ToBeVisibleAsync();
         await Expect(Page.GetByText("Reference data: how sensitive this field is")).ToBeVisibleAsync();
+    }
+
+    [Fact]
+    public async Task E2E_Tree_shows_the_object_with_its_fields_and_contained_objects_and_a_field_can_be_edited_in_place()
+    {
+        await Page.GotoAsync($"{BaseUrl}/dev-login/steward");
+        var (parentId, parentName) = await CreateObjectAsync("TreeP");
+        var (childId, childName) = await CreateObjectAsync("TreeC");
+
+        foreach (var (objectId, field) in new[] { (parentId, "ParentField"), (childId, "ChildField") })
+        {
+            await Interactive.GotoAsync(Page, $"{BaseUrl}/items/new?objectId={objectId}");
+            await Page.GetByLabel("Field name (technical)").FillAsync(field);
+            await Page.GetByLabel("Field label").FillAsync(field);
+            await PickAsync("Data type", "Text");
+            await Page.Locator("#save-item").ClickAsync();
+            await Expect(Page).ToHaveURLAsync(new Regex("/items/[0-9a-f-]{36}$"));
+        }
+
+        await Interactive.GotoAsync(Page, $"{BaseUrl}/objects/{parentId}");
+        await OpenTabAsync("Structure");
+        await PickAsync("Object to contain", childName);
+        await Page.GetByLabel("Role (what it is here").FillAsync("Child");
+        await Page.Locator("#save-link").ClickAsync();
+        await Expect(Page.Locator("#contains-table")).ToBeVisibleAsync();
+
+        await OpenTabAsync("Tree");
+        var tree = Page.Locator("#object-tree");
+        await Expect(tree).ToContainTextAsync(parentName);
+        await Expect(tree).ToContainTextAsync("ParentField");
+        await Expect(tree).ToContainTextAsync($"Child: {childName}");
+        await Expect(tree).ToContainTextAsync("ChildField");
+
+        await tree.GetByText("ChildField").ClickAsync();
+        var editor = Page.Locator("#tree-editor");
+        await Expect(editor.GetByLabel("Field label")).ToHaveValueAsync("ChildField");
+        await editor.GetByLabel("Description").FillAsync("Edited in the tree");
+        await editor.Locator("#save-item").ClickAsync();
+        await Expect(Page.GetByText("Saved.")).ToBeVisibleAsync();
+
+        await tree.GetByText("ChildField").ClickAsync();
+        await Expect(editor.GetByLabel("Description")).ToHaveValueAsync("Edited in the tree");
+    }
+
+    [Fact]
+    public async Task E2E_Tree_lets_a_steward_add_a_field_to_a_selected_object()
+    {
+        await Page.GotoAsync($"{BaseUrl}/dev-login/steward");
+        var (objectId, objectName) = await CreateObjectAsync("TreeAdd");
+        await Interactive.GotoAsync(Page, $"{BaseUrl}/objects/{objectId}");
+        await OpenTabAsync("Tree");
+
+        await Page.Locator("#object-tree").GetByText(objectName).ClickAsync();
+        await Page.Locator("#tree-add-field").ClickAsync();
+        var editor = Page.Locator("#tree-editor");
+        await editor.GetByLabel("Field name (technical)").FillAsync("AddedInTree");
+        await editor.GetByLabel("Field label").FillAsync("Added in tree");
+        await PickAsync("Data type", "Text");
+        await editor.Locator("#save-item").ClickAsync();
+
+        await Expect(Page.Locator("#object-tree")).ToContainTextAsync("AddedInTree");
     }
 }
