@@ -14,6 +14,8 @@
     <PackageVersion Include="Microsoft.Data.SqlClient" Version="6.1.1" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.0" />
     <PackageVersion Include="Respawn" Version="6.2.1" />
+    <PackageVersion Include="MudBlazor" Version="8.11.0" />
+    <PackageVersion Include="Deque.AxeCore.Playwright" Version="4.10.1" />
     <PackageVersion Include="bunit" Version="1.40.0" />
     <!-- Transitive pin: bunit 1.40.0 pulls AngleSharp 1.2.0 (GHSA-pgww-w46g-26qg, fixed in 1.5.0). Remove when bunit is upgraded past it. -->
     <PackageVersion Include="AngleSharp" Version="1.5.0" />

@@ -1,0 +1,64 @@
+@page "/spikes/grid"
+@using System.Diagnostics
+@using DataDictionary.Web.Spikes
+@inject SyntheticItemSource Source
+
+<PageTitle>Grid spike</PageTitle>
+
+<MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">Grid spike: @SyntheticItemSource.RowCount.ToString("N0", CultureInfo.InvariantCulture) synthetic rows</MudText>
+
+<MudTextField T="string" Label="Search object, field or label" Variant="Variant.Outlined" Margin="Margin.Dense"
+              Immediate="true" DebounceInterval="300" OnDebounceIntervalElapsed="OnSearchAsync" Clearable="true" Class="mb-2" />
+
+<div id="grid-status" role="status" data-query-seq="@_querySequence"
+     data-query-ms="@_lastQueryMs.ToString("F1", CultureInfo.InvariantCulture)">
+    @_total.ToString("N0", CultureInfo.InvariantCulture) matching rows; last server query @_lastQueryMs.ToString("F1", CultureInfo.InvariantCulture) ms
+</div>
+
+<MudDataGrid T="SyntheticItem" @ref="_grid" ServerData="LoadAsync" Dense="true" Hover="true"
+             SortMode="SortMode.Single" Filterable="false" Elevation="0">
+    <Columns>
+        <PropertyColumn Property="x => x.ObjectName" Title="Object" />
+        <PropertyColumn Property="x => x.FieldName" Title="Field" />
+        <PropertyColumn Property="x => x.BusinessLabel" Title="Business label" />
+        <PropertyColumn Property="x => x.DataType" Title="Data type" />
+        <PropertyColumn Property="x => x.Classification" Title="Classification" />
+        <PropertyColumn Property="x => x.Status" Title="Status" />
+        <PropertyColumn Property="x => x.ContainsPii" Title="Contains PII" />
+        <PropertyColumn Property="x => x.LastReviewedOn" Title="Last reviewed" />
+    </Columns>
+    <PagerContent>
+        <MudDataGridPager T="SyntheticItem" PageSizeOptions="new[] { 25, 50, 100 }" />
+    </PagerContent>
+</MudDataGrid>
+
+@code {
+    private MudDataGrid<SyntheticItem>? _grid;
+    private string? _search;
+    private int _querySequence;
+    private int _total;
+    private double _lastQueryMs;
+
+    private Task<GridData<SyntheticItem>> LoadAsync(GridState<SyntheticItem> state)
+    {
+        var sort = state.SortDefinitions.FirstOrDefault();
+        var watch = Stopwatch.StartNew();
+        var (page, total) = Source.Query(_search, sort?.SortBy, sort?.Descending ?? false, state.Page, state.PageSize);
+        watch.Stop();
+
+        _total = total;
+        _lastQueryMs = watch.Elapsed.TotalMilliseconds;
+        _querySequence++;
+        StateHasChanged();
+        return Task.FromResult(new GridData<SyntheticItem> { TotalItems = total, Items = page });
+    }
+
+    private async Task OnSearchAsync(string value)
+    {
+        _search = value;
+        if (_grid is not null)
+        {
+            await _grid.ReloadServerData();
+        }
+    }
+}

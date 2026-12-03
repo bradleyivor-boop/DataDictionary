@@ -1,6 +1,9 @@
 using DataDictionary.Application.Abstractions;
 using DataDictionary.Infrastructure;
+using DataDictionary.Web.Components;
 using DataDictionary.Web.Identity;
+using DataDictionary.Web.Spikes;
+using MudBlazor.Services;
 using Microsoft.AspNetCore.Authorization;
 using AuthenticationSchemeOptions = Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions;
 
@@ -15,6 +18,9 @@ builder.Services.AddSingleton<IClock, SystemClock>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
 builder.Services.AddHealthChecks();
+builder.Services.AddRazorComponents().AddInteractiveServerComponents();
+builder.Services.AddMudServices();
+builder.Services.AddSingleton<SyntheticItemSource>(); // grid spike only (AC-P0-11); removed after ADR-0018
 
 // Deny by default (R-SEC-01): every route needs an authenticated caller unless it opts out with AllowAnonymous.
 builder.Services.AddAuthorizationBuilder()
@@ -31,8 +37,11 @@ var app = builder.Build();
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseAntiforgery();
 
+app.MapStaticAssets();
 app.MapHealthChecks("/health").AllowAnonymous();
+app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 DevIdentityRegistration.MapIfEnabled(app, devIdentity);
 
 app.Run();

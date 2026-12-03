@@ -11,6 +11,8 @@ Internal draft. Every package must be OSI-approved or cleared with the owner. Li
 | Microsoft.Data.SqlClient | Integration.Tests | MIT | LocalDB connectivity |
 | Microsoft.EntityFrameworkCore.SqlServer | Infrastructure | MIT | EF Core data access (SQL Server) |
 | Respawn | Integration.Tests | Apache-2.0 | Reset data between integration tests |
+| MudBlazor | Web | MIT | UI component library (ADR-0003) |
+| Deque.AxeCore.Playwright | E2E.Tests | MPL-2.0 (axe-core) | Automated accessibility scan (NF-A11Y-01) |
 | bunit | Component.Tests | MIT | Blazor component tests |
 | AngleSharp (transitive, pinned to 1.5.0) | Component.Tests | MIT | Pinned to clear NU1902 (GHSA-pgww-w46g-26qg) from the version bunit 1.40.0 pulls in |
 | Microsoft.AspNetCore.Mvc.Testing | Integration.Tests | MIT | In-memory host for API and security tests |
