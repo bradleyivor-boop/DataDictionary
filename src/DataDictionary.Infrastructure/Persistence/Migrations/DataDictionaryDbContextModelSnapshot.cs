@@ -377,6 +377,338 @@ namespace DataDictionary.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("DataDictionary.Domain.Dictionary.DictionaryItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<string>("FieldName")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<DateOnly?>("LastReviewedOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("LifecycleStatus")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTime>("ModifiedUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid>("ObjectId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ObjectId", "FieldName")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("DictionaryItems", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_DictionaryItems_LifecycleStatus", "[LifecycleStatus] IN ('Active', 'Deprecated', 'Retired')");
+                        });
+                });
+
+            modelBuilder.Entity("DataDictionary.Domain.Dictionary.DictionaryItemRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ApplicationHelpDescription")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ApprovedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTime?>("ApprovedUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<string>("BusinessPurpose")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("CalculationOrFormula")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("CanonicalName")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("ChangeSummary")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<Guid?>("ClassificationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("ContainsPii")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<string>("DataDependency")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid?>("DataTypeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("DecimalSpaces")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DefaultFormatting")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("DefaultValue")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateOnly?>("EffectiveFrom")
+                        .HasColumnType("date");
+
+                    b.Property<string>("ExampleValue")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("ExternalIdUnique")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("ExternalIdentifier")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("FieldDescription")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("FieldLabel")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int?>("FieldLength")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("GlossaryTermId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsCriticalDataElement")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<bool>("IsKey")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsNullable")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsUnique")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("IsoDefinitionFieldType")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("MaskingRule")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int?>("MaxOccurs")
+                        .HasColumnType("int");
+
+                    b.Property<string>("MaxValue")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("MinOccurs")
+                        .HasColumnType("int");
+
+                    b.Property<string>("MinValue")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTime>("ModifiedUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<string>("ObjectTabOrSection")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Pattern")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("PatternDialect")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("PiiCategory")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<int?>("Precision")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ProtectionTreatment")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Requirement")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<Guid?>("RetentionScheduleId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("ReviewFrequencyMonths")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RevisionNumber")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("SpecialCategory")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("SpecialCategoryApprovalRef")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime?>("SupersededUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<string>("UnitOfMeasure")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("UnmappedTypeText")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("VersionLabel")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClassificationId");
+
+                    b.HasIndex("DataTypeId");
+
+                    b.HasIndex("GlossaryTermId");
+
+                    b.HasIndex("RetentionScheduleId");
+
+                    b.HasIndex("ItemId", "RevisionNumber")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.HasIndex(new[] { "ItemId" }, "UX_DictionaryItemRevisions_Current")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0 AND [State] = 'Approved'");
+
+                    b.HasIndex(new[] { "ItemId" }, "UX_DictionaryItemRevisions_Working")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0 AND [State] IN ('Draft', 'Proposed')");
+
+                    b.ToTable("DictionaryItemRevisions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_DictionaryItemRevisions_ExternalId", "[ExternalIdentifier] = 1 OR [ExternalIdUnique] = 0");
+
+                            t.HasCheckConstraint("CK_DictionaryItemRevisions_Length", "[FieldLength] IS NULL OR [FieldLength] >= 1");
+
+                            t.HasCheckConstraint("CK_DictionaryItemRevisions_Mandatory", "[Requirement] <> 'Mandatory' OR ([IsNullable] = 0 AND [MinOccurs] >= 1)");
+
+                            t.HasCheckConstraint("CK_DictionaryItemRevisions_Masking", "([ContainsPii] = 0 AND [ProtectionTreatment] = 'None') OR [MaskingRule] IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_DictionaryItemRevisions_Number", "[RevisionNumber] >= 1");
+
+                            t.HasCheckConstraint("CK_DictionaryItemRevisions_Occurs", "[MinOccurs] >= 0 AND ([MaxOccurs] IS NULL OR [MaxOccurs] >= CASE WHEN [MinOccurs] > 1 THEN [MinOccurs] ELSE 1 END)");
+
+                            t.HasCheckConstraint("CK_DictionaryItemRevisions_PatternDialect", "[PatternDialect] IN ('Ecma', 'DotNet', 'Sql', 'Other')");
+
+                            t.HasCheckConstraint("CK_DictionaryItemRevisions_Pii", "[ContainsPii] = 1 OR ([PiiCategory] = 'None' AND [SpecialCategory] = 'None')");
+
+                            t.HasCheckConstraint("CK_DictionaryItemRevisions_PiiCategory", "[ContainsPii] = 0 OR [PiiCategory] <> 'None' OR [SpecialCategory] <> 'None'");
+
+                            t.HasCheckConstraint("CK_DictionaryItemRevisions_Precision", "[Precision] IS NULL OR [Precision] BETWEEN 1 AND 38");
+
+                            t.HasCheckConstraint("CK_DictionaryItemRevisions_ProtectionTreatment", "[ProtectionTreatment] IN ('None', 'Masked', 'Tokenised', 'Encrypted', 'Hashed')");
+
+                            t.HasCheckConstraint("CK_DictionaryItemRevisions_Requirement", "[Requirement] IN ('Optional', 'Mandatory', 'Suppressed')");
+
+                            t.HasCheckConstraint("CK_DictionaryItemRevisions_Review", "[ReviewFrequencyMonths] IS NULL OR [ReviewFrequencyMonths] BETWEEN 1 AND 60");
+
+                            t.HasCheckConstraint("CK_DictionaryItemRevisions_Scale", "[DecimalSpaces] IS NULL OR ([Precision] IS NOT NULL AND [DecimalSpaces] BETWEEN 0 AND [Precision])");
+
+                            t.HasCheckConstraint("CK_DictionaryItemRevisions_Special", "[SpecialCategory] = 'None' OR [ContainsPii] = 1");
+
+                            t.HasCheckConstraint("CK_DictionaryItemRevisions_SpecialCategory", "[SpecialCategory] IN ('None', 'Health', 'Biometric', 'Genetic', 'RacialOrEthnicOrigin', 'PoliticalOpinion', 'ReligiousOrPhilosophicalBelief', 'TradeUnionMembership', 'SexLifeOrOrientation', 'CriminalOffence')");
+
+                            t.HasCheckConstraint("CK_DictionaryItemRevisions_State", "[State] IN ('Draft', 'Proposed', 'Approved', 'Superseded')");
+
+                            t.HasCheckConstraint("CK_DictionaryItemRevisions_Suppressed", "[Requirement] <> 'Suppressed' OR ([IsNullable] = 1 AND [MinOccurs] = 0)");
+
+                            t.HasCheckConstraint("CK_DictionaryItemRevisions_Type", "[DataTypeId] IS NOT NULL OR [UnmappedTypeText] IS NOT NULL");
+                        });
+                });
+
             modelBuilder.Entity("DataDictionary.Domain.Dictionary.DictionaryObject", b =>
                 {
                     b.Property<Guid>("Id")
@@ -637,6 +969,44 @@ namespace DataDictionary.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("DataDictionary.Domain.Dictionary.DictionaryItem", b =>
+                {
+                    b.HasOne("DataDictionary.Domain.Dictionary.DictionaryObject", null)
+                        .WithMany()
+                        .HasForeignKey("ObjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("DataDictionary.Domain.Dictionary.DictionaryItemRevision", b =>
+                {
+                    b.HasOne("DataDictionary.Domain.Catalogues.ClassificationLevel", null)
+                        .WithMany()
+                        .HasForeignKey("ClassificationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DataDictionary.Domain.Catalogues.DataType", null)
+                        .WithMany()
+                        .HasForeignKey("DataTypeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DataDictionary.Domain.Catalogues.GlossaryTerm", null)
+                        .WithMany()
+                        .HasForeignKey("GlossaryTermId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DataDictionary.Domain.Dictionary.DictionaryItem", null)
+                        .WithMany("Revisions")
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DataDictionary.Domain.Catalogues.RetentionSchedule", null)
+                        .WithMany()
+                        .HasForeignKey("RetentionScheduleId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("DataDictionary.Domain.Dictionary.DictionaryObject", b =>
                 {
                     b.HasOne("DataDictionary.Domain.Catalogues.DataDomain", null)
@@ -671,6 +1041,11 @@ namespace DataDictionary.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ObjectId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("DataDictionary.Domain.Dictionary.DictionaryItem", b =>
+                {
+                    b.Navigation("Revisions");
                 });
 
             modelBuilder.Entity("DataDictionary.Domain.Dictionary.DictionaryObject", b =>

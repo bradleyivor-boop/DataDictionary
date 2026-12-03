@@ -26,6 +26,10 @@ public class DataDictionaryDbContext(DbContextOptions<DataDictionaryDbContext> o
 
     public DbSet<ObjectOwnership> ObjectOwnerships => Set<ObjectOwnership>();
 
+    public DbSet<DictionaryItem> DictionaryItems => Set<DictionaryItem>();
+
+    public DbSet<DictionaryItemRevision> DictionaryItemRevisions => Set<DictionaryItemRevision>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.UseCollation(Collation);

@@ -118,6 +118,14 @@ public sealed class ObjectStore(DataDictionaryDbContext db) : IObjectStore
         db.ChangeTracker.Clear();
         var obj = await LoadAsync(id, rowVersion, cancellationToken);
         obj.Delete();
+
+        // R-OBJ-04: the soft delete cascades to the object's items, which must themselves never have been approved.
+        var items = await db.DictionaryItems.Include(i => i.Revisions).Where(i => i.ObjectId == id).ToListAsync(cancellationToken);
+        foreach (var item in items)
+        {
+            item.Delete();
+        }
+
         await SaveChangesAsync("R-OBJ-01", cancellationToken);
     }
 
@@ -132,6 +140,12 @@ public sealed class ObjectStore(DataDictionaryDbContext db) : IObjectStore
         }
 
         obj.RestoreWithChildren();
+        var items = await db.DictionaryItems.IgnoreQueryFilters().Include(i => i.Revisions).Where(i => i.ObjectId == id && i.IsDeleted).ToListAsync(cancellationToken);
+        foreach (var item in items)
+        {
+            item.RestoreWithChildren();
+        }
+
         await SaveChangesAsync("R-OBJ-01", cancellationToken);
         return (await GetAsync(id, includeUnapproved: true, cancellationToken))!;
     }

@@ -218,25 +218,26 @@ public sealed class CatalogueStore(DataDictionaryDbContext db) : ICatalogueStore
             case CatalogueKind.DataType:
             {
                 var e = await db.DataTypes.FirstOrDefaultAsync(x => x.Id == id, cancellationToken) ?? throw Missing();
-                return (e, e.Name, 0);
+                return (e, e.Name, await db.DictionaryItemRevisions.CountAsync(r => r.DataTypeId == id, cancellationToken));
             }
 
             case CatalogueKind.Classification:
             {
                 var e = await db.ClassificationLevels.FirstOrDefaultAsync(x => x.Id == id, cancellationToken) ?? throw Missing();
-                return (e, e.Name, 0);
+                return (e, e.Name, await db.DictionaryItemRevisions.CountAsync(r => r.ClassificationId == id, cancellationToken));
             }
 
             case CatalogueKind.Retention:
             {
                 var e = await db.RetentionSchedules.FirstOrDefaultAsync(x => x.Id == id, cancellationToken) ?? throw Missing();
-                return (e, e.Name, await db.DictionaryObjectRevisions.CountAsync(r => r.RetentionScheduleId == id, cancellationToken));
+                return (e, e.Name, await db.DictionaryObjectRevisions.CountAsync(r => r.RetentionScheduleId == id, cancellationToken)
+                    + await db.DictionaryItemRevisions.CountAsync(r => r.RetentionScheduleId == id, cancellationToken));
             }
 
             case CatalogueKind.Glossary:
             {
                 var e = await db.GlossaryTerms.FirstOrDefaultAsync(x => x.Id == id, cancellationToken) ?? throw Missing();
-                return (e, e.Name, 0);
+                return (e, e.Name, await db.DictionaryItemRevisions.CountAsync(r => r.GlossaryTermId == id, cancellationToken));
             }
 
             default:
