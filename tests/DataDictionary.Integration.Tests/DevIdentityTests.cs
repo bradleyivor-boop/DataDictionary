@@ -14,6 +14,7 @@ public class DevIdentityTests
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment(environment);
+            builder.UseSetting("Database:MigrateAndSeedOnStart", "false");
             if (devIdentityEnabled is { } enabled)
             {
                 builder.UseSetting("DevIdentity:Enabled", enabled ? "true" : "false");

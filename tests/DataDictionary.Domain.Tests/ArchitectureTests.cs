@@ -20,7 +20,9 @@ public class ArchitectureTests
     {
         const BindingFlags all = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
 
+        // Compiler-generated lambda caches are not application state (same exclusion as the Architecture project).
         var offenders = Domain.GetTypes()
+            .Where(t => t.GetCustomAttribute<System.Runtime.CompilerServices.CompilerGeneratedAttribute>() is null)
             .SelectMany(t => t.GetFields(all))
             .Where(f => !f.IsInitOnly && !f.IsLiteral)
             .Select(f => $"{f.DeclaringType!.FullName}.{f.Name}")

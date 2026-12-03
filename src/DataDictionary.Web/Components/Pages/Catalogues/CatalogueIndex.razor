@@ -1,0 +1,23 @@
+@page "/"
+@page "/catalogues"
+@using DataDictionary.Application.Catalogues
+@inject CatalogueService Service
+
+<PageTitle>Catalogues</PageTitle>
+<MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">Catalogues</MudText>
+
+@if (!Service.CanRead(CatalogueKind.Platform))
+{
+    <AccessDenied />
+}
+else
+{
+    <nav aria-label="Catalogues">
+        <ul>
+            @foreach (var kind in Enum.GetValues<CatalogueKind>())
+            {
+                <li><a href="/catalogues/@CatalogueKinds.Slug(kind)">@CatalogueKinds.Title(kind)</a></li>
+            }
+        </ul>
+    </nav>
+}

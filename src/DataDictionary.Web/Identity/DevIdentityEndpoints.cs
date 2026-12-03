@@ -43,7 +43,7 @@ internal static class DevIdentityEndpoints
             foreach (var user in options.Users)
             {
                 var roles = user.Roles.Count == 0 ? "no role" : string.Join(", ", user.Roles);
-                page.Append("<li><a href=\"/dev-login/").Append(WebUtility.HtmlEncode(user.Key)).Append("\">")
+                page.Append("<li><a href=\"/dev-login/").Append(WebUtility.HtmlEncode(user.Key)).Append("?returnUrl=%2Fcatalogues\">")
                     .Append(WebUtility.HtmlEncode(user.Name)).Append("</a> (")
                     .Append(WebUtility.HtmlEncode(roles)).Append(")</li>");
             }
@@ -52,7 +52,7 @@ internal static class DevIdentityEndpoints
             return Results.Content(page.ToString(), "text/html");
         }).AllowAnonymous();
 
-        app.MapGet("/dev-login/{key}", async (string key, HttpContext context) =>
+        app.MapGet("/dev-login/{key}", async (string key, string? returnUrl, HttpContext context) =>
         {
             var user = options.Users.FirstOrDefault(u => string.Equals(u.Key, key, StringComparison.OrdinalIgnoreCase));
             if (user is null)
@@ -69,7 +69,10 @@ internal static class DevIdentityEndpoints
 
             var identity = new ClaimsIdentity(claims, SchemeName, ClaimTypes.Name, AppRoles.ClaimType);
             await context.SignInAsync(SchemeName, new ClaimsPrincipal(identity));
-            return Results.Redirect("/whoami");
+            // Only local paths, so the sign-in cannot be used as an open redirect.
+            var local = returnUrl is { Length: > 0 } && returnUrl[0] == '/' && !returnUrl.StartsWith("//", StringComparison.Ordinal)
+                && !returnUrl.StartsWith("/\\", StringComparison.Ordinal);
+            return Results.Redirect(local ? returnUrl! : "/whoami");
         }).AllowAnonymous();
 
         app.MapGet("/dev-logout", async (HttpContext context) =>

@@ -1,0 +1,188 @@
+@page "/catalogues/{Slug}"
+@using DataDictionary.Application.Catalogues
+@inject CatalogueService Service
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+
+@if (!_known)
+{
+    <MudAlert Severity="Severity.Warning" role="alert">There is no catalogue called '@Slug'.</MudAlert>
+}
+else if (!Service.CanRead(_kind))
+{
+    <AccessDenied />
+}
+else
+{
+    <PageTitle>@CatalogueKinds.Title(_kind)</PageTitle>
+    <MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">@CatalogueKinds.Title(_kind)</MudText>
+
+    <MudStack Row="true" Class="mb-2" AlignItems="AlignItems.Center">
+        <MudTextField T="string" Label="Search by name" Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true"
+                      DebounceInterval="300" OnDebounceIntervalElapsed="OnSearchAsync" Clearable="true" />
+        @if (Service.CanWrite(_kind))
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="NewAsync" id="new-entry">New</MudButton>
+        }
+    </MudStack>
+
+    <div id="grid-status" role="status" data-total="@_total">@_total matching entries</div>
+
+    <MudDataGrid T="CatalogueEntry" @ref="_grid" ServerData="LoadAsync" Dense="true" Hover="true"
+                 SortMode="SortMode.Single" Filterable="false" Elevation="0">
+        <Columns>
+            <PropertyColumn Property="x => x.Name" Title="Name" />
+            @switch (_kind)
+            {
+                case CatalogueKind.Platform:
+                    <PropertyColumn Property="x => x.Description" Title="Description" />
+                    break;
+                case CatalogueKind.Domain:
+                    <PropertyColumn Property="x => x.ParentName" Title="Parent domain" Sortable="false" />
+                    <PropertyColumn Property="x => x.Description" Title="Description" />
+                    break;
+                case CatalogueKind.DataType:
+                    <PropertyColumn Property="x => x.ParentName" Title="Platform" Sortable="false" />
+                    <PropertyColumn Property="x => x.LogicalType" Title="Logical type" />
+                    break;
+                case CatalogueKind.Classification:
+                    <PropertyColumn Property="x => x.Rank" Title="Rank" />
+                    <PropertyColumn Property="x => x.Description" Title="Description" />
+                    break;
+                case CatalogueKind.Retention:
+                    <PropertyColumn Property="x => x.RetentionPeriodDays" Title="Days" />
+                    <PropertyColumn Property="x => x.DisposalAction" Title="Disposal" />
+                    <PropertyColumn Property="x => x.TriggerEvent" Title="Trigger" Sortable="false" />
+                    break;
+                case CatalogueKind.Glossary:
+                    <PropertyColumn Property="x => x.Synonyms" Title="Synonyms" />
+                    <PropertyColumn Property="x => x.Description" Title="Definition" Sortable="false" />
+                    break;
+            }
+            <PropertyColumn Property="x => x.IsActive" Title="Active" />
+            @if (Service.CanWrite(_kind))
+            {
+                <TemplateColumn Title="Actions" Sortable="false">
+                    <CellTemplate>
+                        <MudButton Size="Size.Small" OnClick="() => EditAsync(context.Item.Id)" aria-label="@($"Edit {context.Item.Name}")">Edit</MudButton>
+                        <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => DeleteAsync(context.Item)" aria-label="@($"Delete {context.Item.Name}")">Delete</MudButton>
+                    </CellTemplate>
+                </TemplateColumn>
+            }
+        </Columns>
+        <PagerContent>
+            <MudDataGridPager T="CatalogueEntry" PageSizeOptions="new[] { 10, 25, 50, 100 }" />
+        </PagerContent>
+    </MudDataGrid>
+}
+
+@code {
+    private MudDataGrid<CatalogueEntry>? _grid;
+    private CatalogueKind _kind;
+    private bool _known;
+    private string? _search;
+    private int _total;
+
+    [Parameter]
+    public string? Slug { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        _known = CatalogueKinds.TryParse(Slug, out _kind);
+        _search = null;
+        if (_grid is not null)
+        {
+            _ = _grid.ReloadServerData();
+        }
+    }
+
+    private async Task<GridData<CatalogueEntry>> LoadAsync(GridState<CatalogueEntry> state)
+    {
+        var sort = state.SortDefinitions.FirstOrDefault();
+        var result = await Service.ListAsync(_kind, new PagedQuery(_search, sort?.SortBy, sort?.Descending ?? false, state.Page * state.PageSize, state.PageSize));
+        _total = result.Total;
+        return new GridData<CatalogueEntry> { TotalItems = result.Total, Items = result.Items };
+    }
+
+    private async Task OnSearchAsync(string value)
+    {
+        _search = value;
+        if (_grid is not null)
+        {
+            await _grid.ReloadServerData();
+        }
+    }
+
+    private async Task NewAsync() => await ShowDialogAsync(new CatalogueEntry { LogicalType = _kind == CatalogueKind.DataType ? "String" : null, DisposalAction = _kind == CatalogueKind.Retention ? "Review" : null }, "New");
+
+    private async Task EditAsync(Guid id)
+    {
+        try
+        {
+            var entry = await Service.GetAsync(_kind, id);
+            await ShowDialogAsync(entry, "Edit");
+        }
+        catch (NotFoundException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+            await ReloadAsync();
+        }
+    }
+
+    private async Task ShowDialogAsync(CatalogueEntry entry, string verb)
+    {
+        var parents = await Service.LookupAsync(_kind);
+        var parameters = new DialogParameters<CatalogueEntryDialog>
+        {
+            { x => x.Kind, _kind },
+            { x => x.Entry, entry },
+            { x => x.Parents, parents },
+        };
+        var dialog = await Dialogs.ShowAsync<CatalogueEntryDialog>($"{verb} {CatalogueKinds.Title(_kind).ToLowerInvariant()} entry", parameters,
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
+        var result = await dialog.Result;
+        if (result is { Canceled: false })
+        {
+            Snackbar.Add("Saved.", Severity.Success);
+            await ReloadAsync();
+        }
+    }
+
+    private async Task DeleteAsync(CatalogueEntry entry)
+    {
+        var confirmed = await Dialogs.ShowMessageBox($"Delete '{entry.Name}'?",
+            "Entries in use cannot be deleted; deactivate them instead.", yesText: "Delete", cancelText: "Cancel");
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        try
+        {
+            await Service.DeleteAsync(_kind, entry.Id, entry.RowVersion);
+            Snackbar.Add("Deleted.", Severity.Success);
+        }
+        catch (BusinessRuleException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        catch (ConcurrencyConflictException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        catch (NotFoundException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        if (_grid is not null)
+        {
+            await _grid.ReloadServerData();
+        }
+    }
+}

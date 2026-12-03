@@ -1,4 +1,7 @@
 using DataDictionary.Application.Abstractions;
+using DataDictionary.Application.Catalogues;
+using DataDictionary.Infrastructure.Persistence;
+using DataDictionary.Web.Api;
 using DataDictionary.Infrastructure;
 using DataDictionary.Web.Components;
 using DataDictionary.Web.Identity;
@@ -7,6 +10,7 @@ using DataDictionary.Web.Spikes;
 using MudBlazor.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.EntityFrameworkCore;
 using AuthenticationSchemeOptions = Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -28,6 +32,12 @@ builder.Services.AddSingleton<IClock, SystemClock>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
 builder.Services.AddHealthChecks();
+
+// A missing connection string only fails when the database is first used; /health and the deny-by-default checks still work.
+var connectionString = builder.Configuration.GetConnectionString("DataDictionary") ?? "";
+builder.Services.AddPersistence(connectionString);
+builder.Services.AddScoped<ICatalogueStore, CatalogueStore>();
+builder.Services.AddScoped<CatalogueService>();
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 builder.Services.AddMudServices();
 builder.Services.AddSingleton<SyntheticItemSource>(); // grid spike only (AC-P0-11); removed after ADR-0018
@@ -44,6 +54,15 @@ if (!DevIdentityRegistration.AddIfEnabled(builder.Services, devIdentity))
 }
 
 var app = builder.Build();
+
+// Local development only: bring the dev database up to date and add the synthetic placeholder catalogues.
+if (app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("Database:MigrateAndSeedOnStart"))
+{
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<DataDictionaryDbContext>();
+    await db.Database.MigrateAsync();
+    await CatalogueSeeder.SeedAsync(db);
+}
 
 app.UseSecurityHeaders();
 
@@ -66,6 +85,7 @@ app.MapStaticAssets();
 app.MapHealthChecks("/health").AllowAnonymous();
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 DevIdentityRegistration.MapIfEnabled(app, devIdentity);
+app.MapCatalogueApi();
 
 app.Run();
 

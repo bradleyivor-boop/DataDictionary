@@ -1,0 +1,151 @@
+@using DataDictionary.Application.Catalogues
+@inject CatalogueService Service
+
+<MudDialog>
+    <DialogContent>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mb-3" role="alert" id="entry-error">
+                @if (_ruleId is not null)
+                {
+                    <strong>@_ruleId</strong>
+                    <span> </span>
+                }
+                @_error
+            </MudAlert>
+        }
+
+        <MudTextField @bind-Value="Entry.Name" Label="Name" Required="true" MaxLength="200" Immediate="true" Class="mb-2" />
+
+        @if (Kind is CatalogueKind.Platform or CatalogueKind.Domain or CatalogueKind.Classification)
+        {
+            <MudTextField @bind-Value="Entry.Description" Label="Description" Lines="2" MaxLength="1000" Class="mb-2" />
+        }
+
+        @switch (Kind)
+        {
+            case CatalogueKind.Domain:
+                <MudSelect T="Guid?" @bind-Value="Entry.ParentId" Label="Parent domain" Clearable="true" Class="mb-2">
+                    @foreach (var option in Parents.Where(p => p.Id != Entry.Id))
+                    {
+                        <MudSelectItem T="Guid?" Value="@option.Id">@option.Name</MudSelectItem>
+                    }
+                </MudSelect>
+                break;
+
+            case CatalogueKind.DataType:
+                <MudSelect T="Guid?" @bind-Value="Entry.ParentId" Label="Platform (empty = logical type)" Clearable="true" Class="mb-2">
+                    @foreach (var option in Parents)
+                    {
+                        <MudSelectItem T="Guid?" Value="@option.Id">@option.Name</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudSelect T="string" @bind-Value="Entry.LogicalType" Label="Logical type" Required="true" Class="mb-2">
+                    @foreach (var type in LogicalTypes)
+                    {
+                        <MudSelectItem T="string" Value="@type">@type</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudCheckBox T="bool" @bind-Value="Entry.HasLength" Label="Has a length" />
+                <MudCheckBox T="bool" @bind-Value="Entry.HasPrecisionScale" Label="Has precision and scale" />
+                break;
+
+            case CatalogueKind.Classification:
+                <MudNumericField T="int" @bind-Value="Entry.Rank" Label="Rank (higher is more sensitive)" Min="0" Class="mb-2" />
+                break;
+
+            case CatalogueKind.Retention:
+                <MudNumericField T="int?" @bind-Value="Entry.RetentionPeriodDays" Label="Retention period (days; empty = indefinite or review)" Min="0" Class="mb-2" />
+                <MudTextField @bind-Value="Entry.TriggerEvent" Label="Trigger event" MaxLength="200" Class="mb-2" />
+                <MudSelect T="string" @bind-Value="Entry.DisposalAction" Label="Disposal action" Required="true" Class="mb-2">
+                    @foreach (var action in DisposalActions)
+                    {
+                        <MudSelectItem T="string" Value="@action">@action</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudTextField @bind-Value="Entry.LegalBasis" Label="Legal basis" MaxLength="500" Class="mb-2" />
+                break;
+
+            case CatalogueKind.Glossary:
+                <MudTextField @bind-Value="Entry.Description" Label="Definition" Lines="3" Class="mb-2" />
+                <MudTextField @bind-Value="Entry.Synonyms" Label="Synonyms" MaxLength="500" Class="mb-2" />
+                break;
+        }
+
+        @if (Entry.Id != Guid.Empty)
+        {
+            <MudCheckBox T="bool" @bind-Value="Entry.IsActive" Label="Active" />
+        }
+
+        @if (CatalogueKinds.NeedsChangeNote(Kind))
+        {
+            <MudTextField @bind-Value="Entry.ChangeNote" Label="Change note" Required="true" MaxLength="500" Class="mb-2" />
+        }
+
+        @if (CatalogueKinds.NeedsApprovalReference(Kind))
+        {
+            <MudTextField @bind-Value="Entry.ApprovalReference" Label="Security or Privacy approval reference" Required="true" MaxLength="100" Class="mb-2" />
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="_saving">Save</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private static readonly string[] LogicalTypes = ["String", "Integer", "Decimal", "Boolean", "Date", "DateTime", "Binary", "Other"];
+    private static readonly string[] DisposalActions = ["Delete", "Anonymise", "Archive", "Review"];
+
+    private string? _error;
+    private string? _ruleId;
+    private bool _saving;
+
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public CatalogueKind Kind { get; set; }
+
+    [Parameter, EditorRequired]
+    public CatalogueEntry Entry { get; set; } = new();
+
+    [Parameter]
+    public IReadOnlyList<LookupItem> Parents { get; set; } = [];
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private async Task SaveAsync()
+    {
+        _error = null;
+        _ruleId = null;
+        _saving = true;
+        try
+        {
+            await Service.SaveAsync(Kind, Entry);
+            MudDialog.Close(DialogResult.Ok(true));
+        }
+        catch (BusinessRuleException ex)
+        {
+            _ruleId = ex.RuleId;
+            _error = ex.Message;
+        }
+        catch (ConcurrencyConflictException ex)
+        {
+            _ruleId = "Conflict";
+            _error = ex.Message;
+        }
+        catch (ForbiddenException ex)
+        {
+            _error = ex.Message;
+        }
+        catch (NotFoundException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}
