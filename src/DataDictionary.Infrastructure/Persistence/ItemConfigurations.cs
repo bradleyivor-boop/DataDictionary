@@ -62,6 +62,7 @@ internal sealed class DictionaryItemRevisionConfiguration : IEntityTypeConfigura
         b.HasOne<ClassificationLevel>().WithMany().HasForeignKey(e => e.ClassificationId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<RetentionSchedule>().WithMany().HasForeignKey(e => e.RetentionScheduleId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<GlossaryTerm>().WithMany().HasForeignKey(e => e.GlossaryTermId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Platform>().WithMany().HasForeignKey(e => e.PlatformId).OnDelete(DeleteBehavior.Restrict);
 
         b.ToTable(table, t =>
         {

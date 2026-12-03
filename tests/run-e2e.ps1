@@ -4,8 +4,9 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $env:E2E_BASE_URL = 'http://localhost:5100'
 
+New-Item -ItemType Directory -Force (Join-Path $root 'artifacts') | Out-Null
 $app = Start-Process dotnet -ArgumentList 'run', '--project', "`"$(Join-Path $root 'src/DataDictionary.Web')`"", '--no-launch-profile', '--urls', $env:E2E_BASE_URL `
-    -PassThru -WindowStyle Hidden -Environment @{ ASPNETCORE_ENVIRONMENT = 'Development' }
+    -PassThru -WindowStyle Hidden -RedirectStandardOutput (Join-Path $root 'artifacts/e2e-app.log') -RedirectStandardError (Join-Path $root 'artifacts/e2e-app-error.log') -Environment @{ ASPNETCORE_ENVIRONMENT = 'Development' }
 try {
     $ready = $false
     foreach ($i in 1..60) {

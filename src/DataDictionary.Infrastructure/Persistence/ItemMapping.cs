@@ -22,7 +22,7 @@ internal static class ItemMapping
         ProtectionTreatment = Parse<ProtectionTreatment>(d.ProtectionTreatment, "Protection treatment"), ContainsPii = d.ContainsPii,
         PiiCategory = Parse<PiiCategory>(d.PiiCategory, "PII category"), SpecialCategory = Parse<SpecialCategory>(d.SpecialCategory, "Special category"),
         SpecialCategoryApprovalRef = d.SpecialCategoryApprovalRef, MaskingRule = d.MaskingRule, RetentionScheduleId = d.RetentionScheduleId,
-        ReviewFrequencyMonths = d.ReviewFrequencyMonths, EffectiveFrom = d.EffectiveFrom, VersionLabel = d.VersionLabel,
+        ReviewFrequencyMonths = d.ReviewFrequencyMonths, PlatformId = d.PlatformId, EffectiveFrom = d.EffectiveFrom, VersionLabel = d.VersionLabel,
     };
 
     /// <summary>Copies content back onto a detail (used for the normalised preview).</summary>
@@ -69,6 +69,7 @@ internal static class ItemMapping
         d.MaskingRule = c.MaskingRule;
         d.RetentionScheduleId = c.RetentionScheduleId;
         d.ReviewFrequencyMonths = c.ReviewFrequencyMonths;
+        d.PlatformId = c.PlatformId;
         d.EffectiveFrom = c.EffectiveFrom;
         d.VersionLabel = c.VersionLabel;
     }

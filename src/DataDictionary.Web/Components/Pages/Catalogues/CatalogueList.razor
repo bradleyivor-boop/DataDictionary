@@ -132,6 +132,7 @@ else
         CatalogueKind.Classification => $"/items?classificationId={id}",
         CatalogueKind.Glossary => $"/items?glossaryTermId={id}",
         CatalogueKind.Retention => $"/items?retentionScheduleId={id}",
+        CatalogueKind.Platform => $"/items?platformId={id}",
         _ => "/items",
     };
 
@@ -151,6 +152,7 @@ else
         var sort = state.SortDefinitions.FirstOrDefault();
         var result = await Service.ListAsync(_kind, new PagedQuery(_search, sort?.SortBy, sort?.Descending ?? false, state.Page * state.PageSize, state.PageSize));
         _total = result.Total;
+        StateHasChanged(); // the "N matching" line sits outside the grid and would otherwise keep showing the old count
         return new GridData<CatalogueEntry> { TotalItems = result.Total, Items = result.Items };
     }
 

@@ -3,6 +3,7 @@
 @using DataDictionary.Application.Items
 @inject ItemService Service
 @inject ISnackbar Snackbar
+@inject IDialogService Dialogs
 
 <PageTitle>Fields</PageTitle>
 <MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">Dictionary fields</MudText>
@@ -18,6 +19,10 @@
 @if (!Service.CanRead)
 {
     <AccessDenied />
+}
+else if (!_ready)
+{
+    <MudProgressCircular Indeterminate="true" Size="Size.Small" aria-label="Loading fields" />
 }
 else
 {
@@ -56,6 +61,7 @@ else
             </PropertyColumn>
             <PropertyColumn Property="x => x.ObjectName" Title="Object" />
             <PropertyColumn Property="x => x.FieldLabel" Title="Label" />
+            <PropertyColumn Property="x => x.PlatformName" Title="Platform" Sortable="false" />
             <PropertyColumn Property="x => x.DataTypeName" Title="Data type" Sortable="false" />
             <PropertyColumn Property="x => x.ClassificationName" Title="Classification" Sortable="false" />
             <PropertyColumn Property="x => x.Requirement" Title="Requirement" />
@@ -79,6 +85,14 @@ else
                         @if (context.Item.IsDeleted)
                         {
                             <MudButton Size="Size.Small" OnClick="() => RestoreAsync(context.Item)" aria-label="@($"Restore {context.Item.FieldName}")">Restore</MudButton>
+                        }
+                        else
+                        {
+                            <MudButton Size="Size.Small" Href="@($"/items/{context.Item.Id}")" aria-label="@($"Edit {context.Item.FieldName}")">Edit</MudButton>
+                            @if (context.Item.RevisionState == "Draft")
+                            {
+                                <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => DeleteAsync(context.Item)" aria-label="@($"Delete {context.Item.FieldName}")">Delete</MudButton>
+                            }
                         }
                     </CellTemplate>
                 </TemplateColumn>
@@ -113,25 +127,52 @@ else
     [SupplyParameterFromQuery(Name = "retentionScheduleId")]
     public Guid? RetentionScheduleIdFromQuery { get; set; }
 
+    [SupplyParameterFromQuery(Name = "platformId")]
+    public Guid? PlatformIdFromQuery { get; set; }
+
     private string? _filterLabel;
+
+    private bool _ready;
 
     protected override async Task OnInitializedAsync()
     {
+        // The filters from the address must be in place before the grid first loads. A component renders at its first await, which is
+        // before OnParametersSet runs, so the grid is only shown once the lookups are in and the filters are set (found by the browser
+        // tests: the field list ignored ?objectId= and showed every field).
+        _objectId = ObjectIdFromQuery;
         if (Service.CanRead)
         {
             _lookups = await Service.LookupsAsync();
         }
+
+        UpdateFilterLabel();
+        _ready = true;
     }
 
-    protected override void OnParametersSet()
+    protected override async Task OnParametersSetAsync()
     {
+        if (!_ready)
+        {
+            return;
+        }
+
+        // Same page, different address (for example from one object's fields to another's): apply the new filters and reload.
+        var changed = _objectId != ObjectIdFromQuery;
         _objectId = ObjectIdFromQuery;
+        UpdateFilterLabel();
+        if (changed)
+        {
+            await ReloadAsync();
+        }
+    }
+
+    private void UpdateFilterLabel() =>
         _filterLabel = DataTypeIdFromQuery is { } t ? _lookups.DataTypes.FirstOrDefault(d => d.Id == t)?.Name ?? "this data type"
             : ClassificationIdFromQuery is { } c ? _lookups.ClassificationLevels.FirstOrDefault(d => d.Id == c)?.Name ?? "this classification"
             : GlossaryTermIdFromQuery is { } g ? _lookups.GlossaryTerms.FirstOrDefault(d => d.Id == g)?.Name ?? "this glossary term"
             : RetentionScheduleIdFromQuery is { } r ? _lookups.RetentionSchedules.FirstOrDefault(d => d.Id == r)?.Name ?? "this retention schedule"
+            : PlatformIdFromQuery is { } p ? _lookups.Platforms.FirstOrDefault(d => d.Id == p)?.Name ?? "this platform"
             : null;
-    }
 
     private async Task<GridData<ItemSummary>> LoadAsync(GridState<ItemSummary> state)
     {
@@ -140,9 +181,10 @@ else
             new ItemQuery(_objectId, new PagedQuery(_search, sort?.SortBy, sort?.Descending ?? false, state.Page * state.PageSize, state.PageSize))
             {
                 DataTypeId = DataTypeIdFromQuery, ClassificationId = ClassificationIdFromQuery,
-                GlossaryTermId = GlossaryTermIdFromQuery, RetentionScheduleId = RetentionScheduleIdFromQuery,
+                GlossaryTermId = GlossaryTermIdFromQuery, RetentionScheduleId = RetentionScheduleIdFromQuery, PlatformId = PlatformIdFromQuery,
             }, _showDeleted);
         _total = result.Total;
+        StateHasChanged(); // the "N matching" line sits outside the grid and would otherwise keep showing the old count
         return new GridData<ItemSummary> { TotalItems = result.Total, Items = result.Items };
     }
 
@@ -161,6 +203,36 @@ else
     private async Task OnShowDeletedAsync(bool value)
     {
         _showDeleted = value;
+        await ReloadAsync();
+    }
+
+    private async Task DeleteAsync(ItemSummary item)
+    {
+        var confirmed = await Dialogs.ShowMessageBox($"Delete '{item.FieldName}'?",
+            "It can be restored while 'Show deleted' is on.", yesText: "Delete", cancelText: "Cancel");
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        try
+        {
+            await Service.DeleteAsync(item.Id, item.RowVersion);
+            Snackbar.Add($"Deleted {item.FieldName}.", Severity.Success);
+        }
+        catch (BusinessRuleException ex)
+        {
+            Snackbar.Add($"{ex.RuleId}: {ex.Message}", Severity.Error);
+        }
+        catch (ConcurrencyConflictException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        catch (NotFoundException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+
         await ReloadAsync();
     }
 

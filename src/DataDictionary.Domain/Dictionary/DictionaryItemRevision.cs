@@ -111,6 +111,8 @@ public class DictionaryItemRevision : Entity
 
     public int? ReviewFrequencyMonths { get; private set; }
 
+    public Guid? PlatformId { get; private set; }
+
     public DateOnly? EffectiveFrom { get; private set; }
 
     public string? VersionLabel { get; private set; }
@@ -132,7 +134,7 @@ public class DictionaryItemRevision : Entity
         MinOccurs = MinOccurs, MaxOccurs = MaxOccurs, ClassificationId = ClassificationId, ProtectionTreatment = ProtectionTreatment,
         ContainsPii = ContainsPii, PiiCategory = PiiCategory, SpecialCategory = SpecialCategory,
         SpecialCategoryApprovalRef = SpecialCategoryApprovalRef, MaskingRule = MaskingRule, RetentionScheduleId = RetentionScheduleId,
-        ReviewFrequencyMonths = ReviewFrequencyMonths, EffectiveFrom = EffectiveFrom, VersionLabel = VersionLabel,
+        ReviewFrequencyMonths = ReviewFrequencyMonths, PlatformId = PlatformId, EffectiveFrom = EffectiveFrom, VersionLabel = VersionLabel,
     };
 
     /// <summary>R-ITEM-19: a classification is required before a revision can be proposed.</summary>
@@ -226,6 +228,7 @@ public class DictionaryItemRevision : Entity
         MaskingRule = c.MaskingRule;
         RetentionScheduleId = c.RetentionScheduleId;
         ReviewFrequencyMonths = c.ReviewFrequencyMonths;
+        PlatformId = c.PlatformId;
         EffectiveFrom = c.EffectiveFrom;
         VersionLabel = c.VersionLabel;
     }

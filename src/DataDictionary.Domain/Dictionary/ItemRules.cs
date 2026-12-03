@@ -293,6 +293,15 @@ public static class ItemRules
             issues.Add(new("R-ITEM-20", nameof(ItemContent.ReviewFrequencyMonths), "Review frequency must be between 1 and 60 months."));
         }
 
+        if (c.PlatformId is not null && context.Platform is not { IsActive: true })
+        {
+            issues.Add(new("R-ITEM-21", nameof(ItemContent.PlatformId), "The platform must exist and be active."));
+        }
+        else if (c.PlatformId is { } platformId && context.DataType is { PlatformId: { } typePlatform } && typePlatform != platformId)
+        {
+            issues.Add(new("R-ITEM-21", nameof(ItemContent.DataTypeId), "This data type belongs to a different platform; choose one for this platform or a general type."));
+        }
+
         if (c.GlossaryTermId is not null && context.GlossaryTerm is not { IsActive: true })
         {
             issues.Add(new("R-GLO-01", nameof(ItemContent.GlossaryTermId), "The glossary term must exist and be active."));

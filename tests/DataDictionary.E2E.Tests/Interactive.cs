@@ -32,6 +32,12 @@ internal static class Interactive
         throw new TimeoutException($"The page did not become interactive within {timeoutMs} ms.");
     }
 
+    static Interactive()
+    {
+        // The tests run in parallel against one app and one database, so a save can take longer than Playwright's 5 s default wait.
+        Assertions.SetDefaultExpectTimeout(20_000);
+    }
+
     public static async Task GotoAsync(IPage page, string url)
     {
         await page.GotoAsync(url, new() { WaitUntil = WaitUntilState.NetworkIdle });

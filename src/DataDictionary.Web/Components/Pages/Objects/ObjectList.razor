@@ -4,6 +4,7 @@
 @inject ObjectService Service
 @inject NavigationManager Navigation
 @inject ISnackbar Snackbar
+@inject IDialogService Dialogs
 
 <PageTitle>Objects</PageTitle>
 <MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">Business objects</MudText>
@@ -51,6 +52,7 @@ else
                 </CellTemplate>
             </PropertyColumn>
             <PropertyColumn Property="x => x.DomainName" Title="Domain" />
+            <PropertyColumn Property="x => x.PlatformName" Title="Golden-record platform" Sortable="false" />
             <PropertyColumn Property="x => x.ObjectType" Title="Type" />
             <PropertyColumn Property="x => x.RevisionState" Title="Revision state" />
             <PropertyColumn Property="x => x.LifecycleStatus" Title="Lifecycle" />
@@ -62,6 +64,14 @@ else
                         @if (context.Item.IsDeleted)
                         {
                             <MudButton Size="Size.Small" OnClick="() => RestoreAsync(context.Item)" aria-label="@($"Restore {context.Item.Name}")">Restore</MudButton>
+                        }
+                        else
+                        {
+                            <MudButton Size="Size.Small" Href="@($"/objects/{context.Item.Id}")" aria-label="@($"Edit {context.Item.Name}")">Edit</MudButton>
+                            @if (context.Item.RevisionState == "Draft" && context.Item.RevisionNumber == 1)
+                            {
+                                <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => DeleteAsync(context.Item)" aria-label="@($"Delete {context.Item.Name}")">Delete</MudButton>
+                            }
                         }
                     </CellTemplate>
                 </TemplateColumn>
@@ -111,6 +121,7 @@ else
             new PagedQuery(_search, sort?.SortBy, sort?.Descending ?? false, state.Page * state.PageSize, state.PageSize), _showDeleted,
             new ObjectFilter(DomainIdFromQuery, RetentionScheduleIdFromQuery, PlatformIdFromQuery));
         _total = result.Total;
+        StateHasChanged(); // the "N matching" line sits outside the grid and would otherwise keep showing the old count
         return new GridData<ObjectSummary> { TotalItems = result.Total, Items = result.Items };
     }
 
@@ -123,6 +134,36 @@ else
     private async Task OnShowDeletedAsync(bool value)
     {
         _showDeleted = value;
+        await ReloadAsync();
+    }
+
+    private async Task DeleteAsync(ObjectSummary item)
+    {
+        var confirmed = await Dialogs.ShowMessageBox($"Delete '{item.Name}'?",
+            "Its owners, fields and links are deleted with it. It can be restored while 'Show deleted' is on.", yesText: "Delete", cancelText: "Cancel");
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        try
+        {
+            await Service.DeleteAsync(item.Id, item.RowVersion);
+            Snackbar.Add($"Deleted {item.Name}.", Severity.Success);
+        }
+        catch (BusinessRuleException ex)
+        {
+            Snackbar.Add($"{ex.RuleId}: {ex.Message}", Severity.Error);
+        }
+        catch (ConcurrencyConflictException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        catch (NotFoundException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+
         await ReloadAsync();
     }
 

@@ -16,7 +16,9 @@ public sealed record ItemSummary(
     bool IsCriticalDataElement,
     string RevisionState,
     string LifecycleStatus,
-    bool IsDeleted);
+    bool IsDeleted,
+    string? PlatformName = null,
+    string? RowVersion = null);
 
 /// <summary>One finding from the rules, with the field it belongs to so the form can show it beside that field (AC-P1-06).</summary>
 public sealed record ItemIssue(string RuleId, string Field, string Message, bool IsWarning);
@@ -128,6 +130,8 @@ public sealed class ItemDetail
 
     public int? ReviewFrequencyMonths { get; set; }
 
+    public Guid? PlatformId { get; set; }
+
     public DateOnly? EffectiveFrom { get; set; }
 
     public string? VersionLabel { get; set; }
@@ -162,9 +166,11 @@ public sealed class ItemDetail
     public string? RetentionScheduleName { get; set; }
 
     public string? GlossaryTermName { get; set; }
+
+    public string? PlatformName { get; set; }
 }
 
-public sealed record DataTypeOption(Guid Id, string Name, string? PlatformName, string LogicalType, bool HasLength, bool HasPrecisionScale);
+public sealed record DataTypeOption(Guid Id, string Name, string? PlatformName, string LogicalType, bool HasLength, bool HasPrecisionScale, Guid? PlatformId = null);
 
 public sealed class ItemLookups
 {
@@ -177,6 +183,8 @@ public sealed class ItemLookups
     public IReadOnlyList<LookupItem> RetentionSchedules { get; init; } = [];
 
     public IReadOnlyList<LookupItem> GlossaryTerms { get; init; } = [];
+
+    public IReadOnlyList<LookupItem> Platforms { get; init; } = [];
 }
 
 /// <summary>Which fields to list: all, or those of one object, or those using one reference-data entry.</summary>
@@ -189,4 +197,6 @@ public sealed record ItemQuery(Guid? ObjectId, PagedQuery Paging)
     public Guid? GlossaryTermId { get; init; }
 
     public Guid? RetentionScheduleId { get; init; }
+
+    public Guid? PlatformId { get; init; }
 }

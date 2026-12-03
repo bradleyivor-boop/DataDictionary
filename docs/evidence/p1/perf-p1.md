@@ -4,26 +4,26 @@
 
 | Query | Median ms | 95th percentile ms | Slowest ms |
 |---|---:|---:|---:|
-| Field list, first page | 84 | 137 | 137 |
-| Field list, deep page (offset 99,000) | 101 | 130 | 130 |
-| Field list, search by name | 631 | 882 | 882 |
-| Field list, search by label (matches many) | 519 | 753 | 753 |
-| Field list, sort by FieldName descending | 123 | 141 | 141 |
-| Field list, sort by ObjectName descending | 290 | 328 | 328 |
-| Field list, sort by FieldLabel descending | 628 | 804 | 804 |
-| Field list, sort by Requirement descending | 467 | 647 | 647 |
-| Field list, sort by ContainsPii descending | 592 | 619 | 619 |
-| Field list, sort by RevisionState descending | 510 | 650 | 650 |
-| Field list, one object's fields | 5 | 7 | 7 |
-| Field list, filtered by classification | 110 | 126 | 126 |
-| Field list, filtered by data type | 224 | 243 | 243 |
-| Object list, first page | 2 | 9 | 9 |
-| Object list, search | 5 | 7 | 7 |
-| Object list, sort by owners | 13 | 19 | 19 |
-| Object page: summary counts | 3 | 5 | 5 |
-| Object page: tree (100 fields) | 5 | 10 | 10 |
-| Object page: all-fields list (100 fields) | 5 | 10 | 10 |
-| Reference data list with used-by counts: data types | 142 | 159 | 159 |
-| Reference data list with used-by counts: classification | 86 | 102 | 102 |
-| Reference data list with used-by counts: retention | 3 | 4 | 4 |
-| Open one field | 74 | 122 | 122 |
+| Field list, first page | 69 | 89 | 89 |
+| Field list, deep page (offset 99,000) | 82 | 94 | 94 |
+| Field list, search by name | 483 | 592 | 592 |
+| Field list, search by label (matches many) | 495 | 680 | 680 |
+| Field list, sort by FieldName descending | 119 | 150 | 150 |
+| Field list, sort by ObjectName descending | 221 | 236 | 236 |
+| Field list, sort by FieldLabel descending | 482 | 554 | 554 |
+| Field list, sort by Requirement descending | 453 | 580 | 580 |
+| Field list, sort by ContainsPii descending | 423 | 452 | 452 |
+| Field list, sort by RevisionState descending | 427 | 477 | 477 |
+| Field list, one object's fields | 4 | 7 | 7 |
+| Field list, filtered by classification | 79 | 84 | 84 |
+| Field list, filtered by data type | 165 | 176 | 176 |
+| Object list, first page | 4 | 8 | 8 |
+| Object list, search | 7 | 8 | 8 |
+| Object list, sort by owners | 20 | 30 | 30 |
+| Object page: summary counts | 4 | 8 | 8 |
+| Object page: tree (100 fields) | 5 | 7 | 7 |
+| Object page: all-fields list (100 fields) | 6 | 8 | 8 |
+| Reference data list with used-by counts: data types | 145 | 192 | 192 |
+| Reference data list with used-by counts: classification | 75 | 88 | 88 |
+| Reference data list with used-by counts: retention | 2 | 4 | 4 |
+| Open one field | 74 | 85 | 85 |

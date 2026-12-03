@@ -46,6 +46,8 @@ public sealed class ItemStore(DataDictionaryDbContext db, IClock clock, DbGate g
 
         public Guid? DataTypeId { get; init; }
 
+        public Guid? PlatformId { get; init; }
+
         public Guid? ClassificationId { get; init; }
 
         public Requirement Requirement { get; init; }
@@ -84,6 +86,11 @@ public sealed class ItemStore(DataDictionaryDbContext db, IClock clock, DbGate g
         if (query.ClassificationId is { } classificationFilter)
         {
             source = source.Where(i => i.Revisions.Any(r => r.State != RevisionState.Superseded && r.ClassificationId == classificationFilter));
+        }
+
+        if (query.PlatformId is { } platformFilter)
+        {
+            source = source.Where(i => i.Revisions.Any(r => r.State != RevisionState.Superseded && r.PlatformId == platformFilter));
         }
 
         if (query.GlossaryTermId is { } glossaryFilter)
@@ -145,7 +152,7 @@ public sealed class ItemStore(DataDictionaryDbContext db, IClock clock, DbGate g
                 .FirstOrDefault();
             return revision is null ? null : new Rev
             {
-                FieldLabel = revision.FieldLabel, DataTypeId = revision.DataTypeId, ClassificationId = revision.ClassificationId, Requirement = revision.Requirement,
+                FieldLabel = revision.FieldLabel, PlatformId = revision.PlatformId, DataTypeId = revision.DataTypeId, ClassificationId = revision.ClassificationId, Requirement = revision.Requirement,
                 ContainsPii = revision.ContainsPii, SpecialCategory = revision.SpecialCategory, IsCriticalDataElement = revision.IsCriticalDataElement, State = revision.State,
             };
         }
@@ -156,6 +163,7 @@ public sealed class ItemStore(DataDictionaryDbContext db, IClock clock, DbGate g
         var typeNames = await db.DataTypes.AsNoTracking().IgnoreQueryFilters().Where(t => typeIds.Contains(t.Id)).ToDictionaryAsync(t => t.Id, t => t.Name, cancellationToken);
         var classNames = await db.ClassificationLevels.AsNoTracking().IgnoreQueryFilters().Where(c => classIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.Name, cancellationToken);
         var objectNames = await db.DictionaryObjects.AsNoTracking().IgnoreQueryFilters().Where(o => objectIds.Contains(o.Id)).ToDictionaryAsync(o => o.Id, o => o.Name, cancellationToken);
+        var platformNames = await db.Platforms.AsNoTracking().IgnoreQueryFilters().ToDictionaryAsync(p => p.Id, p => p.Name, cancellationToken);
 
         return new PagedResult<ItemSummary>(page.Select(item =>
         {
@@ -166,7 +174,9 @@ public sealed class ItemStore(DataDictionaryDbContext db, IClock clock, DbGate g
                 revision?.ClassificationId is { } c && classNames.TryGetValue(c, out var cn) ? cn : null,
                 revision?.Requirement.ToString() ?? "", revision?.ContainsPii ?? false,
                 revision is { SpecialCategory: not SpecialCategory.None }, revision?.IsCriticalDataElement ?? false,
-                revision?.State.ToString() ?? "", item.LifecycleStatus.ToString(), item.IsDeleted);
+                revision?.State.ToString() ?? "", item.LifecycleStatus.ToString(), item.IsDeleted,
+                revision?.PlatformId is { } p && platformNames.TryGetValue(p, out var pn) ? pn : null,
+                Convert.ToBase64String(item.RowVersion));
         }).ToList(), total);
     }
 
@@ -270,9 +280,10 @@ public sealed class ItemStore(DataDictionaryDbContext db, IClock clock, DbGate g
         {
             Objects = await db.DictionaryObjects.AsNoTracking().OrderBy(o => o.Name).Select(o => new LookupItem(o.Id, o.Name)).ToListAsync(cancellationToken),
             DataTypes = types.Select(t => new DataTypeOption(t.Id, t.Name, t.PlatformId is { } p && platforms.TryGetValue(p, out var n) ? n : null,
-                t.LogicalType.ToString(), t.HasLength, t.HasPrecisionScale)).ToList(),
+                t.LogicalType.ToString(), t.HasLength, t.HasPrecisionScale, t.PlatformId)).ToList(),
             ClassificationLevels = await db.ClassificationLevels.AsNoTracking().Where(c => c.IsActive).OrderBy(c => c.Rank).Select(c => new LookupItem(c.Id, c.Name)).ToListAsync(cancellationToken),
             RetentionSchedules = await db.RetentionSchedules.AsNoTracking().Where(r => r.IsActive).OrderBy(r => r.Name).Select(r => new LookupItem(r.Id, r.Name)).ToListAsync(cancellationToken),
+            Platforms = await db.Platforms.AsNoTracking().Where(p => p.IsActive).OrderBy(p => p.Name).Select(p => new LookupItem(p.Id, p.Name)).ToListAsync(cancellationToken),
             GlossaryTerms = await db.GlossaryTerms.AsNoTracking().Where(g => g.IsActive).OrderBy(g => g.Name).Select(g => new LookupItem(g.Id, g.Name)).ToListAsync(cancellationToken),
         };
     }
@@ -316,6 +327,7 @@ public sealed class ItemStore(DataDictionaryDbContext db, IClock clock, DbGate g
         detail.ClassificationName = content.ClassificationId is { } levelId ? await NameAsync(db.ClassificationLevels, levelId, cancellationToken) : null;
         detail.RetentionScheduleName = content.RetentionScheduleId is { } scheduleId ? await NameAsync(db.RetentionSchedules, scheduleId, cancellationToken) : null;
         detail.GlossaryTermName = content.GlossaryTermId is { } termId ? await NameAsync(db.GlossaryTerms, termId, cancellationToken) : null;
+        detail.PlatformName = content.PlatformId is { } platformKey ? await NameAsync(db.Platforms, platformKey, cancellationToken) : null;
         return detail;
     }
 
@@ -349,7 +361,7 @@ public sealed class ItemStore(DataDictionaryDbContext db, IClock clock, DbGate g
         if (c.DataTypeId is { } typeId)
         {
             var found = await db.DataTypes.AsNoTracking().Where(t => t.Id == typeId).FirstOrDefaultAsync(cancellationToken);
-            type = found is null ? null : new DataTypeRef(found.Id, found.Name, found.IsActive, found.HasLength, found.HasPrecisionScale, found.IsNumeric);
+            type = found is null ? null : new DataTypeRef(found.Id, found.Name, found.IsActive, found.HasLength, found.HasPrecisionScale, found.IsNumeric, found.PlatformId);
         }
 
         CatalogueRef? classification = null;
@@ -373,7 +385,14 @@ public sealed class ItemStore(DataDictionaryDbContext db, IClock clock, DbGate g
             glossary = active is { } a ? new CatalogueRef(glossaryId, a) : null;
         }
 
-        return new ItemContext(type, classification, retention, glossary, DateOnly.FromDateTime(clock.UtcNow.UtcDateTime));
+        CatalogueRef? platform = null;
+        if (c.PlatformId is { } platformId)
+        {
+            var active = await db.Platforms.AsNoTracking().Where(x => x.Id == platformId).Select(x => (bool?)x.IsActive).FirstOrDefaultAsync(cancellationToken);
+            platform = active is { } a ? new CatalogueRef(platformId, a) : null;
+        }
+
+        return new ItemContext(type, classification, retention, glossary, DateOnly.FromDateTime(clock.UtcNow.UtcDateTime)) { Platform = platform };
     }
 
     private async Task<DictionaryItem> LoadAsync(Guid id, string? rowVersion, CancellationToken cancellationToken)

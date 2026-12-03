@@ -25,6 +25,8 @@ else
         <MudPaper Class="pa-2 mb-2" Elevation="0" Outlined="true" id="field-context">
             <dl class="summary-list">
                 <dt>Belongs to object</dt><dd><MudLink Href="@($"/objects/{_loaded.ObjectId}")">@_loaded.ObjectName</MudLink></dd>
+                <dt>Platform <span class="ref-badge">reference data</span></dt>
+                <dd>@if (_loaded.PlatformId is not null) { <MudLink Href="/catalogues/platforms">@_loaded.PlatformName</MudLink> } else { <span>not set</span> }</dd>
                 <dt>Data type <span class="ref-badge">reference data</span></dt>
                 <dd>@if (_loaded.DataTypeId is not null) { <MudLink Href="/catalogues/data-types">@_loaded.DataTypeName</MudLink> } else { <span>@(_loaded.UnmappedTypeText ?? "none") (unmapped)</span> }</dd>
                 <dt>Classification <span class="ref-badge">reference data</span></dt>

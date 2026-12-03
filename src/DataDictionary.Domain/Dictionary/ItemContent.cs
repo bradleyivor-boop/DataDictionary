@@ -88,13 +88,16 @@ public sealed record ItemContent
 
     public int? ReviewFrequencyMonths { get; init; }
 
+    /// <summary>The platform this field lives on (R-ITEM-21); optional.</summary>
+    public Guid? PlatformId { get; init; }
+
     public DateOnly? EffectiveFrom { get; init; }
 
     public string? VersionLabel { get; init; }
 }
 
 /// <summary>A data type the caller has already looked up (R-ITEM-13): what it allows, never inferred from its name.</summary>
-public readonly record struct DataTypeRef(Guid Id, string Name, bool IsActive, bool HasLength, bool HasPrecisionScale, bool IsNumeric);
+public readonly record struct DataTypeRef(Guid Id, string Name, bool IsActive, bool HasLength, bool HasPrecisionScale, bool IsNumeric, Guid? PlatformId = null);
 
 /// <summary>Everything the rules need to know about the catalogue entries an item points at, plus today's date.</summary>
 public sealed record ItemContext(
@@ -102,7 +105,11 @@ public sealed record ItemContext(
     CatalogueRef? Classification,
     CatalogueRef? Retention,
     CatalogueRef? GlossaryTerm,
-    DateOnly Today);
+    DateOnly Today)
+{
+    /// <summary>The field's platform, when it has one (R-ITEM-21).</summary>
+    public CatalogueRef? Platform { get; init; }
+}
 
 /// <summary>One finding from the item rules: shown beside the field with its rule ID (AC-P1-06).</summary>
 public sealed record RuleIssue(string RuleId, string Field, string Message, bool IsWarning = false);

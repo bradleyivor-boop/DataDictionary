@@ -73,6 +73,7 @@ IDs are stable; each row lists the rules covered and the minimum cases. "Reg" ma
 | UT-ITEM-18 | R-ITEM-18 | Special category ≠ None forces PII true; approval blocked without approval reference; present ⇒ ok; items flagged |
 | UT-ITEM-19 | R-ITEM-19 | Classification required to propose; inactive level rejected |
 | UT-ITEM-20 | R-ITEM-20 | Inactive retention schedule rejected; review frequency bounds 1..60 |
+| UT-ITEM-21 | R-ITEM-21 | Platform optional; inactive or missing platform rejected; platform-specific data type must match the field's platform; logical types fit any platform |
 | UT-OBJ-01..05 | R-OBJ-01..05 | Name required/unique/case-insens.; type set; schedule active and frequency bounds; delete only never-approved and cascade list; display name never throws with null relations (D-13) |
 | UT-OWN-01..02 | R-OWN-01/02 | Approve blocked without Owner; steward missing is warning; External requires name and email; duplicate principal rejected |
 | UT-DOM-01 | R-DOM-01 | Sibling uniqueness, cycle, depth 6 rejected, delete with objects blocked |

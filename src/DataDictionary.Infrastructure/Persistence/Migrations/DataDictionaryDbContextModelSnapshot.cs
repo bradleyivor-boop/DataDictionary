@@ -588,6 +588,9 @@ namespace DataDictionary.Infrastructure.Persistence.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
+                    b.Property<Guid?>("PlatformId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<int?>("Precision")
                         .HasColumnType("int");
 
@@ -652,6 +655,8 @@ namespace DataDictionary.Infrastructure.Persistence.Migrations
                     b.HasIndex("DataTypeId");
 
                     b.HasIndex("GlossaryTermId");
+
+                    b.HasIndex("PlatformId");
 
                     b.HasIndex("RetentionScheduleId");
 
@@ -1069,6 +1074,11 @@ namespace DataDictionary.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ItemId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("DataDictionary.Domain.Catalogues.Platform", null)
+                        .WithMany()
+                        .HasForeignKey("PlatformId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("DataDictionary.Domain.Catalogues.RetentionSchedule", null)
                         .WithMany()

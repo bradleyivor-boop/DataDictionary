@@ -508,4 +508,40 @@ public class ItemTests
     {
         ItemDisplay.Name(obj, field, label).ShouldBe(expected);
     }
+
+    // UT-ITEM-21 (R-ITEM-21)
+    [Fact]
+    public void UT_ITEM_21_A_platform_is_optional_and_must_exist_and_be_active()
+    {
+        var platform = new CatalogueRef(Guid.NewGuid(), true);
+
+        ShouldHaveNoErrors(Eval(Valid()));
+        ShouldHaveNoErrors(Eval(Valid() with { PlatformId = platform.Id }, Ctx() with { Platform = platform }));
+        ShouldHaveError(Eval(Valid() with { PlatformId = platform.Id }), "R-ITEM-21");
+        ShouldHaveError(Eval(Valid() with { PlatformId = platform.Id }, Ctx() with { Platform = new CatalogueRef(platform.Id, false) }), "R-ITEM-21");
+    }
+
+    [Fact]
+    public void UT_ITEM_21_A_platform_specific_type_must_belong_to_the_fields_platform_and_logical_types_fit_any()
+    {
+        var sqlServer = new CatalogueRef(Guid.NewGuid(), true);
+        var oracle = new CatalogueRef(Guid.NewGuid(), true);
+        var sqlType = Text with { PlatformId = sqlServer.Id };
+
+        ShouldHaveNoErrors(Eval(Valid(sqlType) with { PlatformId = sqlServer.Id }, Ctx(sqlType) with { Platform = sqlServer }));
+        ShouldHaveError(Eval(Valid(sqlType) with { PlatformId = oracle.Id }, Ctx(sqlType) with { Platform = oracle }), "R-ITEM-21");
+        ShouldHaveNoErrors(Eval(Valid(Text) with { PlatformId = oracle.Id }, Ctx(Text) with { Platform = oracle }));
+        ShouldHaveNoErrors(Eval(Valid(sqlType), Ctx(sqlType)));
+    }
+
+    [Fact]
+    public void UT_ITEM_21_The_platform_is_kept_on_the_revision_and_editable_on_the_draft()
+    {
+        var platform = new CatalogueRef(Guid.NewGuid(), true);
+        var item = DictionaryItem.Create(ObjectId, "P", Valid() with { PlatformId = platform.Id }, Ctx() with { Platform = platform });
+
+        item.WorkingRevision!.PlatformId.ShouldBe(platform.Id);
+        item.UpdateDraft(Valid(), Ctx());
+        item.WorkingRevision.PlatformId.ShouldBeNull();
+    }
 }

@@ -10,7 +10,9 @@ public sealed record ObjectSummary(
     int RevisionNumber,
     string LifecycleStatus,
     int OwnerCount,
-    bool IsDeleted);
+    bool IsDeleted,
+    string? PlatformName = null,
+    string? RowVersion = null);
 
 public sealed class OwnerEntry
 {
@@ -68,6 +70,10 @@ public sealed class ObjectDetail
     public string? RowVersion { get; set; }
 
     public string? DomainName { get; set; }
+
+    public string? GoldenRecordPlatformName { get; set; }
+
+    public string? RetentionScheduleName { get; set; }
 
     public int FieldCount { get; set; }
 

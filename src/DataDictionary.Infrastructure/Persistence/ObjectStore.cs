@@ -60,6 +60,10 @@ public sealed class ObjectStore(DataDictionaryDbContext db, DbGate gate) : IObje
 
         public LifecycleStatus LifecycleStatus { get; init; }
 
+        public Guid? GoldenPlatformId { get; init; }
+
+        public byte[] RowVersion { get; init; } = [];
+
         public int OwnerCount { get; init; }
 
         public bool IsDeleted { get; init; }
@@ -89,6 +93,10 @@ public sealed class ObjectStore(DataDictionaryDbContext db, DbGate gate) : IObje
             source = source.Where(o => o.Revisions.Any(r => r.State != RevisionState.Superseded && r.GoldenRecordPlatformId == platformFilter));
         }
 
+        System.Linq.Expressions.Expression<Func<DictionaryObjectRevision, bool>> shown = includeUnapproved
+            ? r => r.State != RevisionState.Superseded
+            : r => r.State == RevisionState.Approved;
+
         var rows = source
             .Select(o => new Row
             {
@@ -101,6 +109,8 @@ public sealed class ObjectStore(DataDictionaryDbContext db, DbGate gate) : IObje
                     .OrderBy(r => r.State == RevisionState.Approved ? 1 : 0).Select(r => (RevisionState?)r.State).FirstOrDefault(),
                 RevisionNumber = o.Revisions.Where(r => r.State != RevisionState.Superseded && (includeUnapproved || r.State == RevisionState.Approved))
                     .OrderBy(r => r.State == RevisionState.Approved ? 1 : 0).Select(r => (int?)r.RevisionNumber).FirstOrDefault(),
+                GoldenPlatformId = o.Revisions.AsQueryable().Where(shown).OrderBy(r => r.State == RevisionState.Approved ? 1 : 0).Select(r => r.GoldenRecordPlatformId).FirstOrDefault(),
+                RowVersion = o.RowVersion,
                 LifecycleStatus = o.LifecycleStatus,
                 OwnerCount = o.Owners.Count(w => !w.IsDeleted),
                 IsDeleted = o.IsDeleted,
@@ -119,9 +129,12 @@ public sealed class ObjectStore(DataDictionaryDbContext db, DbGate gate) : IObje
         var ordered = descending ? rows.OrderByDescending(key) : rows.OrderBy(key);
 
         var page = await ordered.Skip(query.SafeSkip).Take(query.SafeTake).ToListAsync(cancellationToken);
+        var platformIds = page.Select(r => r.GoldenPlatformId).Where(id => id is not null).Distinct().ToList();
+        var platformNames = await db.Platforms.AsNoTracking().IgnoreQueryFilters().Where(p => platformIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Name, cancellationToken);
         return new PagedResult<ObjectSummary>(
             page.Select(r => new ObjectSummary(r.Id, r.Name, r.DomainName, r.ObjectType?.ToString() ?? "", r.State?.ToString() ?? "",
-                r.RevisionNumber ?? 0, r.LifecycleStatus.ToString(), r.OwnerCount, r.IsDeleted)).ToList(),
+                r.RevisionNumber ?? 0, r.LifecycleStatus.ToString(), r.OwnerCount, r.IsDeleted,
+                r.GoldenPlatformId is { } p && platformNames.TryGetValue(p, out var pn) ? pn : null, Convert.ToBase64String(r.RowVersion))).ToList(),
             total);
     }
 
@@ -140,7 +153,18 @@ public sealed class ObjectStore(DataDictionaryDbContext db, DbGate gate) : IObje
         var items = await db.DictionaryItems.AsNoTracking().Include(i => i.Revisions).Where(i => i.ObjectId == id).ToListAsync(cancellationToken);
         var shown = items.Select(i => includeUnapproved ? i.WorkingRevision ?? i.CurrentRevision : i.CurrentRevision).Where(r => r is not null).ToList();
         var counts = new FieldCounts(shown.Count, shown.Count(r => r!.ContainsPii), shown.Count(r => r!.IsSpecialCategory));
-        return ToDetail(obj, includeUnapproved, counts, domainName);
+        var detail = ToDetail(obj, includeUnapproved, counts, domainName);
+        if (detail is not null)
+        {
+            detail.GoldenRecordPlatformName = detail.GoldenRecordPlatformId is { } platformId
+                ? await db.Platforms.AsNoTracking().IgnoreQueryFilters().Where(p => p.Id == platformId).Select(p => p.Name).FirstOrDefaultAsync(cancellationToken)
+                : null;
+            detail.RetentionScheduleName = detail.RetentionScheduleId is { } scheduleId
+                ? await db.RetentionSchedules.AsNoTracking().IgnoreQueryFilters().Where(r => r.Id == scheduleId).Select(r => r.Name).FirstOrDefaultAsync(cancellationToken)
+                : null;
+        }
+
+        return detail;
     }
 
     private async Task<ObjectDetail> SaveAsyncCore(ObjectDetail detail, CancellationToken cancellationToken)

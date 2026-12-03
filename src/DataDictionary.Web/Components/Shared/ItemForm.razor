@@ -97,9 +97,19 @@ else if (_loaded)
     <FormSection Title="Data type and size" Hint="Type is picked from reference data; the rest is specific to this field">
         <MudGrid Spacing="2">
             <MudItem xs="12" sm="6" md="4">
+                <MudSelect T="Guid?" @bind-Value="_model.PlatformId" @bind-Value:after="@(() => RefreshAsync())" Label="Platform" Clearable="true" Variant="outlined" Margin="Margin.Dense" ReadOnly="@ro"
+                           HelperText="Reference data: the platform this field lives on (optional).">
+                    @foreach (var option in _lookups.Platforms)
+                    {
+                        <MudSelectItem T="Guid?" Value="@option.Id">@option.Name</MudSelectItem>
+                    }
+                </MudSelect>
+                <IssueText Issues="_model.Issues" Field="PlatformId" />
+            </MudItem>
+            <MudItem xs="12" sm="6" md="4">
                 <MudSelect T="Guid?" @bind-Value="_model.DataTypeId" @bind-Value:after="@(() => RefreshAsync())" Label="Data type" Clearable="true" Variant="outlined" Margin="Margin.Dense" ReadOnly="@ro"
                            HelperText="Reference data: decides which size settings apply.">
-                    @foreach (var option in _lookups.DataTypes)
+                    @foreach (var option in _lookups.DataTypes.Where(t => _model.PlatformId is null || t.PlatformId is null || t.PlatformId == _model.PlatformId))
                     {
                         <MudSelectItem T="Guid?" Value="@option.Id">@(option.PlatformName is null ? option.Name : $"{option.Name} ({option.PlatformName})")</MudSelectItem>
                     }

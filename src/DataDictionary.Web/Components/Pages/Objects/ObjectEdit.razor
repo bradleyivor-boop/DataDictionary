@@ -70,6 +70,8 @@ else if (_loaded)
         <MudPaper Class="pa-2 mb-2" Elevation="0" Outlined="true" id="object-summary" hidden="@(_model.Id == Guid.Empty)">
             <dl class="summary-list">
                 <dt>Domain</dt><dd>@(_model.DomainName ?? "None")</dd>
+                <dt>Golden-record platform</dt><dd>@(_model.GoldenRecordPlatformName ?? "None")</dd>
+                <dt>Retention</dt><dd>@(_model.RetentionScheduleName ?? "None")</dd>
                 <dt>Owners</dt><dd>@_model.Owners.Count(o => o.Role == "Owner") owner(s), @_model.Owners.Count(o => o.Role == "Steward") steward(s)</dd>
                 <dt>Fields</dt><dd><MudLink Href="@($"/items?objectId={_model.Id}")">@_model.FieldCount field(s)</MudLink>, @_model.PiiFieldCount with personal data, @_model.SpecialCategoryFieldCount special category</dd>
                 <dt>Contains</dt><dd>@_relations.Contains.Count other object(s)</dd>

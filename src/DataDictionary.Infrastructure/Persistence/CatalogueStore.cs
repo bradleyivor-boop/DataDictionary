@@ -61,6 +61,7 @@ public sealed class CatalogueStore(DataDictionaryDbContext db, DbGate gate) : IC
         {
             case CatalogueKind.Platform:
                 objects = await CountObjectsAsync(r => r.GoldenRecordPlatformId, ids, cancellationToken);
+                fields = await CountFieldsAsync(r => r.PlatformId, ids, cancellationToken);
                 break;
             case CatalogueKind.Domain:
                 objects = await db.DictionaryObjects.AsNoTracking().Where(o => o.DomainId != null && ids.Contains(o.DomainId.Value))
@@ -301,7 +302,8 @@ public sealed class CatalogueStore(DataDictionaryDbContext db, DbGate gate) : IC
             {
                 var e = await db.Platforms.FirstOrDefaultAsync(x => x.Id == id, cancellationToken) ?? throw Missing();
                 return (e, e.Name, await db.DataTypes.CountAsync(t => t.PlatformId == id, cancellationToken)
-                    + await db.DictionaryObjectRevisions.CountAsync(r => r.GoldenRecordPlatformId == id, cancellationToken));
+                    + await db.DictionaryObjectRevisions.CountAsync(r => r.GoldenRecordPlatformId == id, cancellationToken)
+                    + await db.DictionaryItemRevisions.CountAsync(r => r.PlatformId == id, cancellationToken));
             }
 
             case CatalogueKind.Domain:

@@ -5,7 +5,10 @@ namespace DataDictionary.Infrastructure.Persistence;
 /// two parameters at once) before the first finishes. EF Core forbids that, so each store runs one operation at a time through
 /// this gate. Public store methods enter the gate once; their private helpers never do, so there is no re-entry.
 /// </summary>
-public sealed class DbGate : IDisposable
+#pragma warning disable CA1001 // SemaphoreSlim holds no unmanaged resource unless AvailableWaitHandle is used, which it never is. It must NOT be
+// disposed with the circuit: an operation can still be running when the user navigates away, and releasing a disposed
+// semaphore threw ObjectDisposedException and took the circuit down (found by the browser tests running in parallel).
+public sealed class DbGate
 {
     private readonly SemaphoreSlim _lock = new(1, 1);
 
@@ -35,5 +38,5 @@ public sealed class DbGate : IDisposable
         }
     }
 
-    public void Dispose() => _lock.Dispose();
 }
+#pragma warning restore CA1001
