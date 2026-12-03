@@ -1,0 +1,11 @@
+{
+  "profiles": {
+    "DataDictionary.Web": {
+      "commandName": "Project",
+      "applicationUrl": "https://localhost:7100;http://localhost:5100",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    }
+  }
+}

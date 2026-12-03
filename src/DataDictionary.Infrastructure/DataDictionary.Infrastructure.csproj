@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DataDictionary.Application\DataDictionary.Application.csproj" />
+    <ProjectReference Include="..\DataDictionary.Domain\DataDictionary.Domain.csproj" />
+  </ItemGroup>
+</Project>

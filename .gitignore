@@ -1,0 +1,9 @@
+bin/
+obj/
+.vs/
+*.user
+TestResults/
+*.log
+appsettings.*.local.json
+secrets.json
+.env

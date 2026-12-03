@@ -1,0 +1,5 @@
+P:System.DateTime.Now;Use IClock (UTC, injected). See CLAUDE.md D-21.
+P:System.DateTime.UtcNow;Use IClock (UTC, injected). See CLAUDE.md D-21.
+P:System.DateTime.Today;Use IClock (UTC, injected). See CLAUDE.md D-21.
+P:System.DateTimeOffset.Now;Use IClock (UTC, injected). See CLAUDE.md D-21.
+P:System.DateTimeOffset.UtcNow;Use IClock (UTC, injected). See CLAUDE.md D-21.

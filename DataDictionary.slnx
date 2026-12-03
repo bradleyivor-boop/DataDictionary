@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DataDictionary.Domain/DataDictionary.Domain.csproj" />
+    <Project Path="src/DataDictionary.Application/DataDictionary.Application.csproj" />
+    <Project Path="src/DataDictionary.Infrastructure/DataDictionary.Infrastructure.csproj" />
+    <Project Path="src/DataDictionary.Web/DataDictionary.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DataDictionary.Domain.Tests/DataDictionary.Domain.Tests.csproj" />
+    <Project Path="tests/DataDictionary.Application.Tests/DataDictionary.Application.Tests.csproj" />
+    <Project Path="tests/DataDictionary.Integration.Tests/DataDictionary.Integration.Tests.csproj" />
+  </Folder>
+</Solution>

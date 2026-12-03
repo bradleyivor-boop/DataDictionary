@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="..\DataDictionary.Application\DataDictionary.Application.csproj" />
+    <ProjectReference Include="..\DataDictionary.Infrastructure\DataDictionary.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

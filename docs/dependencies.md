@@ -1,0 +1,14 @@
+# Dependency register
+
+Internal draft. Every package must be OSI-approved or cleared with the owner. Licences below are from general knowledge and must be verified on first restore before sign-off of AC-P0-08.
+
+| Package | Used in | Licence (to verify) | Purpose |
+|---|---|---|---|
+| Microsoft.CodeAnalysis.BannedApiAnalyzers | all projects | MIT | Bans direct system-clock calls (D-21) |
+| Microsoft.NET.Test.Sdk | tests | MIT | Test host |
+| xunit, xunit.runner.visualstudio | tests | Apache-2.0 | Test framework |
+| Shouldly | tests | BSD-3-Clause | Assertions |
+| Microsoft.Data.SqlClient | Integration.Tests | MIT | LocalDB connectivity |
+| Microsoft.EntityFrameworkCore.SqlServer | Infrastructure | MIT | EF Core data access (SQL Server) |
+| Respawn | Integration.Tests | Apache-2.0 | Reset data between integration tests |
+| System.Security.Cryptography.Pkcs (transitive, pinned to 10.0.13, the first patched 10.x release per the advisories) | Integration.Tests | MIT | Pinned to clear NU1902/NU1903 advisories from the version SqlClient 6.0.2 pulls in |

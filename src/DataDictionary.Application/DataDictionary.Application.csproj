@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\DataDictionary.Domain\DataDictionary.Domain.csproj" />
+  </ItemGroup>
+</Project>

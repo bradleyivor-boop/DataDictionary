@@ -1,0 +1,3 @@
+# Test method names carry rule IDs with underscores (CLAUDE.md section 9, e.g. UT_CLK_01_...).
+[*.cs]
+dotnet_diagnostic.CA1707.severity = none
